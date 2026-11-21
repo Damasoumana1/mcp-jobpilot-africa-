@@ -104,3 +104,67 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS source_refresh_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider TEXT NOT NULL,
+    board TEXT NOT NULL,
+    company TEXT NOT NULL,
+    status TEXT NOT NULL,
+    fetched INTEGER NOT NULL DEFAULT 0,
+    eligible INTEGER NOT NULL DEFAULT 0,
+    saved INTEGER NOT NULL DEFAULT 0,
+    error TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_source_refresh_runs_started
+    ON source_refresh_runs(started_at);
+
+CREATE TABLE IF NOT EXISTS messaging_subscriptions (
+    candidate_id TEXT NOT NULL,
+    provider TEXT NOT NULL CHECK (provider IN ('telegram', 'whatsapp')),
+    external_id TEXT NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (candidate_id, provider, external_id),
+    FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS messaging_action_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    candidate_id TEXT,
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    payload TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS job_alert_preferences (
+    candidate_id TEXT PRIMARY KEY,
+    country TEXT,
+    region TEXT,
+    keywords TEXT NOT NULL DEFAULT '[]',
+    remote_only BOOLEAN NOT NULL DEFAULT FALSE,
+    min_match_score INTEGER NOT NULL DEFAULT 0,
+    frequency TEXT NOT NULL DEFAULT 'daily',
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS job_alert_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    candidate_id TEXT NOT NULL,
+    job_id TEXT NOT NULL,
+    match_score INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'delivered',
+    delivered_at TEXT,
+    actioned_at TEXT,
+    FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
+    FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+    UNIQUE(candidate_id, job_id)
+);

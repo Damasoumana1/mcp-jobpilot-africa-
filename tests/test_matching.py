@@ -22,6 +22,16 @@ def test_match_tool_returns_pydantic_model():
     assert isinstance(res, MatchResult)
     assert res.match_score > 0
     assert "Python" in res.matching_skills
+    assert 0 <= res.semantic_score <= 100
+
+
+def test_semantic_aliases_improve_profile_similarity():
+    from jobpilot.services.matching_service import _semantic_similarity
+
+    candidate = {"summary": "ML and Python engineer"}
+    job = {"title": "Machine learning engineer", "description": "Python"}
+
+    assert _semantic_similarity(candidate, job) >= 40
 
 
 def test_match_invalid_ids_raise_value_error():

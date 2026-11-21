@@ -4,6 +4,68 @@ from jobpilot.database.connection import get_connection
 from jobpilot.geography import country_key
 
 
+SECTOR_ALIASES = {
+    "ai": "artificial intelligence",
+    "ml": "machine learning",
+    "nlp": "natural language processing",
+    "py": "python",
+    "js": "javascript",
+    "ts": "typescript",
+    "k8s": "kubernetes",
+    "postgres": "postgresql",
+}
+
+
+def _semantic_similarity(candidate: dict, job: dict) -> int:
+    """Return a lightweight cosine-similarity score without external model dependencies."""
+    import math
+    import re
+    from collections import Counter
+
+    def value(record, field: str) -> str:
+        if hasattr(record, "keys"):
+            try:
+                return str(record[field] or "")
+            except (KeyError, IndexError):
+                return ""
+        return str(record.get(field) or "")
+
+    candidate_text = " ".join(
+        value(candidate, field)
+        for field in ("summary", "education", "languages", "country", "city")
+    )
+    job_text = " ".join(
+        value(job, field)
+        for field in ("title", "company", "description", "employment_type", "country")
+    )
+
+    def vectorize(text: str) -> Counter:
+        words = re.findall(r"[a-z0-9+#.-]+", text.lower())
+        expanded = []
+        for word in words:
+            cleaned = re.sub(r"[^a-z0-9+#]", "", word)
+            if len(cleaned) < 2:
+                continue
+            expanded.append(cleaned)
+            alias = SECTOR_ALIASES.get(cleaned)
+            if alias:
+                expanded.extend(alias.split())
+        return Counter(expanded)
+
+    candidate_vector = vectorize(candidate_text)
+    job_vector = vectorize(job_text)
+    shared = set(candidate_vector) & set(job_vector)
+    if not shared:
+        return 0
+
+    dot_product = sum(candidate_vector[token] * job_vector[token] for token in shared)
+    candidate_norm = math.sqrt(sum(value * value for value in candidate_vector.values()))
+    job_norm = math.sqrt(sum(value * value for value in job_vector.values()))
+    if candidate_norm == 0 or job_norm == 0:
+        return 0
+    return max(0, min(100, int(round((dot_product / (candidate_norm * job_norm)) * 100))))
+
+
 def match_candidate_to_job(candidate_id: str, job_id: str) -> dict:
     """Compare candidate skills with job requirements using weighted scoring and location checks."""
     conn = get_connection()
@@ -58,6 +120,7 @@ def match_candidate_to_job(candidate_id: str, job_id: str) -> dict:
             "relocation_needed": relocation_needed,
             "remote_compatible": remote_compatible,
             "mandatory_skills_met": True,
+            "semantic_score": _semantic_similarity(candidate, job),
         }
 
     matching_skills = sorted([s for s in job_skills_dict if s in candidate_skills])
@@ -70,7 +133,9 @@ def match_candidate_to_job(candidate_id: str, job_id: str) -> dict:
     # Weighted scoring: mandatory skills count 2x, optional skills 1x
     total_points = sum(2 if req else 1 for req in job_skills_dict.values()) or 1
     earned_points = sum(2 if job_skills_dict[s] else 1 for s in matching_skills)
-    match_score = int(round((earned_points / total_points) * 100))
+    skill_score = int(round((earned_points / total_points) * 100))
+    semantic_score = _semantic_similarity(candidate, job)
+    match_score = int(round((skill_score * 0.85) + (semantic_score * 0.15)))
 
     # Location & Remote compatibility check
     recommendations: list[str] = []
@@ -82,6 +147,10 @@ def match_candidate_to_job(candidate_id: str, job_id: str) -> dict:
         for skill in missing_skills[:2]:
             if skill not in mandatory_missing:
                 recommendations.append(f"Renforcez vos connaissances en {skill} via un projet personnel.")
+    if semantic_score >= 60:
+        recommendations.append("Votre profil présente une forte proximité sémantique avec la description du poste.")
+    elif semantic_score > 0:
+        recommendations.append("Quelques éléments de votre profil sont proches du poste; ajoutez des exemples concrets dans votre résumé.")
 
     recommendations.extend([
         "Préparez des exemples concrets pour valoriser vos compétences acquises lors de l'entretien.",
@@ -98,4 +167,5 @@ def match_candidate_to_job(candidate_id: str, job_id: str) -> dict:
         "relocation_needed": relocation_needed,
         "remote_compatible": remote_compatible,
         "mandatory_skills_met": mandatory_skills_met,
+        "semantic_score": semantic_score,
     }

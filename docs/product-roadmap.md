@@ -82,6 +82,11 @@ Chaque chantier peut etre implemente, teste et livre independamment.
 - Verification des liens et dates d'expiration.
 - Signaler une offre suspecte ou frauduleuse.
 
+**Etat (21 novembre 2026) :** MVP de collecte automatisee implemente avec
+plusieurs portails Greenhouse configures par `GREENHOUSE_SOURCES`, refresh via
+API ou MCP, gestion independante des erreurs et journal SQLite. La planification
+horaire reste disponible via un scheduler externe; l'ajout d'autres ATS reste futur.
+
 **Criteres d'acceptation :**
 - Une offre expiree n'est plus proposee comme active.
 - Une offre dupliquee est fusionnee ou signalee.
@@ -98,6 +103,10 @@ Chaque chantier peut etre implemente, teste et livre independamment.
 - Stockage des embeddings des profils et offres.
 - Recherche vectorielle avec filtre geographique.
 - Fusion du score semantique avec les contraintes reelles.
+
+**Etat (21 novembre 2026) :** MVP local implemente avec similarite cosinus
+sur le resume candidat et la description de l'offre. Le stockage permanent
+des embeddings et la recherche vectorielle avec index externe restent a venir.
 - Explication des correspondances et lacunes.
 - Jeu de donnees de validation interne.
 
@@ -119,6 +128,12 @@ Chaque chantier peut etre implemente, teste et livre independamment.
 - Frequence quotidienne ou hebdomadaire configurable.
 - E-mail, PWA ou messagerie.
 - Boutons sauvegarder, ignorer et ne plus proposer.
+
+**Etat (21 novembre 2026) :** MVP backend implemente avec preferences candidat,
+filtrage pays/region/mots-cle/teletravail/seuil de matching, historique,
+actions sauvegarder/ignorer/ne plus proposer et livraison vers les messageries
+liees. La planification quotidienne ou hebdomadaire reste a executer par un
+scheduler externe.
 
 **Criteres d'acceptation :**
 - Le candidat choisit et peut modifier ses preferences.
@@ -232,6 +247,11 @@ Chaque chantier peut etre implemente, teste et livre independamment.
 - Recherche simplifiee.
 - Lecture de checklist.
 - Journal des actions envoyees.
+
+**Etat (21 novembre 2026) :** MVP backend implemente. Les routes d'abonnement,
+les webhooks Telegram/WhatsApp, les commandes de base, les alertes API et le
+journal SQLite sont disponibles. La configuration frontend, la planification
+automatique des alertes et les comptes fournisseurs restent a finaliser en production.
 
 **Criteres d'acceptation :**
 - Un candidat confirme son numero.

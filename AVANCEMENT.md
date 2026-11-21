@@ -1,12 +1,20 @@
 # 📊 Rapport d'Avancement Global • JobPilot Africa
-**Date de mise à jour** : 15 Novembre 2026
+**Date de mise à jour** : 21 Novembre 2026
 **Auteur & Maintainer** : Soumana Dama ([@Damasoumana1](https://github.com/Damasoumana1))  
 **Dépôt GitHub** : [github.com/Damasoumana1/mcp-jobpilot-africa-](https://github.com/Damasoumana1/mcp-jobpilot-africa-)  
 **Licence** : Open Source MIT  
 
 ---
 
-## État actuel — 15 novembre 2026
+## État actuel — 21 novembre 2026
+
+### En cours — Milestone 3
+
+- Matching hybride en cours d'intégration : score pondéré des compétences
+  complété à 15 % par une similarité cosinus locale entre le résumé du candidat
+  et la description de l'offre, avec un nouveau champ `semantic_score`.
+- Connecteur WhatsApp / Telegram en cours : liaison des comptes candidats,
+  webhooks, commandes offres/matching/entretien, alertes et journal des actions.
 
 Les sections historiques ci-dessous décrivent le socle initial. Depuis :
 
@@ -28,7 +36,12 @@ Les sections historiques ci-dessous décrivent le socle initial. Depuis :
 - Pack candidature FR/EN : aperçu modifiable, copie/téléchargement individuel et
   export ZIP des quatre documents. Ajout explicite au suivi avec planification
   d'une relance, sans envoi à l'employeur. [Guide](docs/application-pack.md).
-- 168 tests Python passent ; compilation TypeScript et build Vite validés.
+- 187 tests Python passent ; compilation TypeScript et build Vite validés.
+- Recherche d'offres configurable : plusieurs portails Greenhouse peuvent être
+  actualisés par API/MCP, avec un journal indépendant de chaque collecte.
+- Alertes emploi personnalisées : préférences pays/région/mots-clés/télétravail,
+  seuil de matching, fréquence quotidienne ou hebdomadaire, historique et actions
+  sauvegarder, ignorer ou ne plus proposer.
 
 Voir [le parcours candidat](docs/candidate-journey.md) pour le fonctionnement,
 les limites et la vérification manuelle.

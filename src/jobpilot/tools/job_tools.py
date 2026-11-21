@@ -6,7 +6,17 @@ from jobpilot.models.job_analysis import JobAnalysis, JobAnalysisRequest
 from jobpilot.services.job_analysis_service import analyze_job, list_job_analyses
 from jobpilot.services.job_service import get_job, search_jobs
 from jobpilot.geography import COUNTRIES, REGIONS
-from jobpilot.services.source_service import GreenhouseRequest, import_greenhouse
+from jobpilot.services.source_service import (
+    GreenhouseRequest,
+    import_greenhouse,
+    refresh_configured_sources,
+)
+from jobpilot.services.job_alert_service import (
+    find_personalized_job_alerts,
+    get_job_alert_preferences,
+    list_job_alert_history,
+    update_job_alert_preferences,
+)
 
 
 @mcp.tool(name="import_greenhouse_jobs")
@@ -17,6 +27,58 @@ def import_greenhouse_jobs_tool(board: str, company: str, save: bool = False) ->
     are skipped. No application is submitted and closures are not inferred.
     """
     return import_greenhouse(GreenhouseRequest(board=board, company=company, save=save))
+
+
+@mcp.tool(name="refresh_configured_job_sources")
+def refresh_configured_job_sources_tool() -> dict:
+    """Refresh every Greenhouse source configured through GREENHOUSE_SOURCES.
+
+    Each source is processed independently; a failure is logged and does not
+    stop the remaining sources.
+    """
+    return refresh_configured_sources()
+
+
+@mcp.tool(name="get_job_alert_preferences")
+def get_job_alert_preferences_tool(candidate_id: str) -> dict:
+    """Retrieve personalized job-alert preferences for a candidate."""
+    return get_job_alert_preferences(candidate_id)
+
+
+@mcp.tool(name="update_job_alert_preferences")
+def update_job_alert_preferences_tool(
+    candidate_id: str,
+    country: str | None = None,
+    region: str | None = None,
+    keywords: list[str] | None = None,
+    remote_only: bool | None = None,
+    min_match_score: int | None = None,
+    frequency: str | None = None,
+    enabled: bool | None = None,
+) -> dict:
+    """Configure country, region, skills, remote work and alert frequency."""
+    return update_job_alert_preferences(
+        candidate_id,
+        country=country,
+        region=region,
+        keywords=keywords,
+        remote_only=remote_only,
+        min_match_score=min_match_score,
+        frequency=frequency,
+        enabled=enabled,
+    )
+
+
+@mcp.tool(name="preview_job_alerts")
+def preview_job_alerts_tool(candidate_id: str) -> dict:
+    """Preview personalized matching opportunities without recording delivery."""
+    return find_personalized_job_alerts(candidate_id, preview=True)
+
+
+@mcp.tool(name="run_personalized_job_alerts")
+def run_personalized_job_alerts_tool(candidate_id: str) -> dict:
+    """Record newly matched job alerts for a candidate."""
+    return find_personalized_job_alerts(candidate_id)
 
 
 @mcp.tool(name="get_geography")

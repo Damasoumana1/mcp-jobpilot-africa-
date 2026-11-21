@@ -70,5 +70,51 @@ réussit mais l'actualisation du catalogue échoue, un bouton permet de relancer
 uniquement cette actualisation. Une erreur réseau pendant l'import ne permet pas
 de confirmer l'enregistrement : vérifier le catalogue avant de réessayer.
 
-L'interface est disponible en français et en anglais. Aucune collecte planifiée
-n'est encore fournie.
+L'interface est disponible en français et en anglais.
+
+## Actualisation automatique configurée
+
+Plusieurs portails peuvent être configurés avec une variable d'environnement :
+
+```text
+GREENHOUSE_SOURCES=[{"board":"BOARD_TOKEN","company":"Entreprise"},{"board":"AUTRE_BOARD","company":"Autre entreprise"}]
+```
+
+Déclencher une collecte manuelle ou planifiée :
+
+```text
+POST /api/sources/refresh
+GET /api/sources/runs?limit=20
+```
+
+Le refresh MCP s'appelle `refresh_configured_job_sources`. Chaque source est
+traitée indépendamment. Une erreur réseau ou invalide est enregistrée dans
+`source_refresh_runs` sans interrompre les autres portails.
+
+Cette fonctionnalité fournit l'actualisation déclenchée et son journal.
+La planification périodique doit être exécutée par un scheduler externe (cron,
+service Windows ou orchestrateur), qui appelle régulièrement `/api/sources/refresh`.
+
+## Planifier sur Windows
+
+Un refresh quotidien peut être enregistré dans le Planificateur de tâches
+Windows avec le script inclus :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup_job_refresh_task.ps1 `
+  -GreenhouseSourcesJson '[{"board":"BOARD_TOKEN","company":"Entreprise"}]' `
+  -StartTime "02:00"
+```
+
+L'action quotidienne lance :
+
+```text
+python -m jobpilot.services.source_service --refresh-configured
+```
+
+Le même script peut être lancé immédiatement :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\refresh_job_sources.ps1 `
+  -GreenhouseSourcesJson '[{"board":"BOARD_TOKEN","company":"Entreprise"}]'
+```

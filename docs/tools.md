@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-JobPilot Africa exposes 19 tools via the Model Context Protocol to empower AI agents and candidate workflows:
+JobPilot Africa exposes 24 tools via the Model Context Protocol to empower AI agents and candidate workflows:
 
 ---
 
@@ -70,7 +70,7 @@ Weighted matching calculation taking into account mandatory vs optional skills, 
 * **Arguments:**
   * `candidate_id` (`str`): Candidate identifier.
   * `job_id` (`str`): Job identifier.
-* **Returns:** `MatchResult` (`match_score`, `matching_skills`, `missing_skills`, `recommendations`, `relocation_needed`, `remote_compatible`, `mandatory_skills_met`)
+* **Returns:** `MatchResult` (`match_score`, `semantic_score`, `matching_skills`, `missing_skills`, `recommendations`, `relocation_needed`, `remote_compatible`, `mandatory_skills_met`)
 
 ### `parse_resume`
 Intelligent resume parser that extracts technical skills, contact coordinates, education degrees, spoken languages, and estimated years of experience, with optional auto-sync to the candidate's profile.

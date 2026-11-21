@@ -19,6 +19,11 @@ async def test_mcp_server_lists_all_tools():
         "list_job_analyses",
         "get_geography",
         "import_greenhouse_jobs",
+        "refresh_configured_job_sources",
+        "get_job_alert_preferences",
+        "update_job_alert_preferences",
+        "preview_job_alerts",
+        "run_personalized_job_alerts",
         # Candidate profiles & matching
         "get_candidate",
         "register_candidate",

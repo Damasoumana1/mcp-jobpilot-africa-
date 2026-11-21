@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import re
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -135,13 +136,155 @@ def import_greenhouse(request: GreenhouseRequest) -> dict:
             "Listed at collection time; continued availability is not guaranteed."]}
 
 
+def configured_greenhouse_sources() -> list[dict]:
+    """Parse the GREENHOUSE_SOURCES JSON environment variable."""
+    raw = os.getenv("GREENHOUSE_SOURCES", "").strip()
+    if not raw:
+        return []
+    try:
+        sources = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("GREENHOUSE_SOURCES must contain valid JSON") from exc
+    if not isinstance(sources, list):
+        raise ValueError("GREENHOUSE_SOURCES must be a JSON list")
+
+    configured = []
+    for source in sources:
+        if not isinstance(source, dict):
+            raise ValueError("Each Greenhouse source must be a JSON object")
+        try:
+            parsed = GreenhouseRequest(
+                board=source["board"],
+                company=source["company"],
+                save=True,
+            )
+        except (KeyError, ValueError) as exc:
+            raise ValueError("Invalid GREENHOUSE_SOURCES entry") from exc
+        configured.append({"board": parsed.board, "company": parsed.company})
+    return configured
+
+
+def refresh_configured_sources() -> dict:
+    """Refresh every configured source independently and record the result."""
+    sources = configured_greenhouse_sources()
+    now = datetime.now(timezone.utc).isoformat()
+    results = []
+
+    for source in sources:
+        started_at = datetime.now(timezone.utc).isoformat()
+        request = GreenhouseRequest(
+            board=source["board"],
+            company=source["company"],
+            save=True,
+        )
+        try:
+            result = import_greenhouse(request)
+            status = "ok"
+            error = None
+            saved = len(result["offers"])
+            fetched = result["fetched"]
+            eligible = result["eligible"]
+        except (ValueError, OSError) as exc:
+            status = "error"
+            error = str(exc)
+            saved = 0
+            fetched = 0
+            eligible = 0
+
+        finished_at = datetime.now(timezone.utc).isoformat()
+        results.append({
+            "provider": "greenhouse",
+            "board": source["board"],
+            "company": source["company"],
+            "status": status,
+            "fetched": fetched,
+            "eligible": eligible,
+            "saved": saved,
+            "error": error,
+            "started_at": started_at,
+            "finished_at": finished_at,
+        })
+
+        conn = get_connection()
+        try:
+            conn.execute(
+                """
+                INSERT INTO source_refresh_runs
+                    (provider, board, company, status, fetched, eligible, saved,
+                     error, started_at, finished_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "greenhouse",
+                    source["board"],
+                    source["company"],
+                    status,
+                    fetched,
+                    eligible,
+                    saved,
+                    error,
+                    started_at,
+                    finished_at,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    return {
+        "started_at": now,
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "configured": len(sources),
+        "successful": sum(row["status"] == "ok" for row in results),
+        "failed": sum(row["status"] == "error" for row in results),
+        "results": results,
+    }
+
+
+def list_source_refresh_runs(limit: int = 20) -> list[dict]:
+    limit = max(1, min(limit, 100))
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, provider, board, company, status, fetched, eligible, saved,
+                   error, started_at, finished_at
+            FROM source_refresh_runs
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
     from jobpilot.database.connection import init_db
 
     parser = argparse.ArgumentParser(description="Preview/import a public Greenhouse board")
-    parser.add_argument("--board", required=True)
-    parser.add_argument("--company", required=True)
+    parser.add_argument("--board")
+    parser.add_argument("--company")
     parser.add_argument("--save", action="store_true")
+    parser.add_argument(
+        "--refresh-configured",
+        action="store_true",
+        help="Refresh every board in GREENHOUSE_SOURCES",
+    )
     args = parser.parse_args()
     init_db()
-    print(json.dumps(import_greenhouse(GreenhouseRequest(**vars(args))), ensure_ascii=False, indent=2))
+    if args.refresh_configured:
+        print(json.dumps(refresh_configured_sources(), ensure_ascii=False, indent=2))
+    else:
+        if not args.board or not args.company:
+            parser.error("--board and --company are required unless --refresh-configured is used")
+        print(json.dumps(
+            import_greenhouse(GreenhouseRequest(
+                board=args.board,
+                company=args.company,
+                save=args.save,
+            )),
+            ensure_ascii=False,
+            indent=2,
+        ))

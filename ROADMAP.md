@@ -44,14 +44,18 @@ To build the most accessible, AI-powered career accelerator for African early-ca
 ---
 
 ### Milestone 3: Advanced AI & MCP Expansion (v0.3.0 🔮)
-- [ ] **Vector Search & Semantic Matching**:
-  - Integrate vector embeddings (e.g. sentence-transformers or Gemini API) for semantic matching between candidate bio and job descriptions.
+- [x] **Vector Search & Semantic Matching**:
+  - Local hybrid MVP completed: weighted skills plus cosine-similarity scoring
+    for candidate summaries and job descriptions. Embedding-storage/vector-index
+    integration remains available for a later external-model implementation.
 - [ ] **Interactive Mock Audio Interview**:
   - Real-time voice interview simulator using Web Speech API or voice LLM endpoints.
 - [x] **One-Click MCP Client Configurations**:
   - Pre-packaged configuration examples for Claude Desktop, Cursor IDE, VS Code, and remote HTTP clients.
-- [ ] **WhatsApp / Telegram Bot Connector**:
-  - MCP gateway for candidates with limited PC access to receive daily job alerts and mock interview tips via messaging apps.
+- [x] **WhatsApp / Telegram Bot Connector**:
+  - MVP implemented: authenticated candidate linking, Telegram/WhatsApp webhooks,
+    career commands, alerts and SQLite action logs. Scheduled delivery and
+    provider account setup remain deployment-level integrations.
 
 ---
 

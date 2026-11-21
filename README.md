@@ -24,8 +24,18 @@
 - **Application Tracking & Follow-ups**: Track applications through `saved`, `applied`, `interview`, `offer`, and `rejected`; record a next action and date, and see reminders due today or overdue.
 - **Application Pack**: Prepare four editable FR/EN documents for a job, copy or download each one, or export the reviewed versions as a ZIP. Add a job to tracking explicitly and schedule a follow-up; no application is sent to an employer. See the [application pack guide](docs/application-pack.md).
 - **Resume Import**: Parse pasted resume text or extract text from a PDF, review the result, and choose whether to update a candidate profile. PDF import does not perform OCR. See [PDF support and limits](docs/resume-pdf.md).
+- **Automatic Job Refresh**: Configure multiple Greenhouse boards, refresh them
+  through the API or MCP, and review isolated success/error runs.
 - **Interview Preparation**: Generate contextual technical and behavioral interview questions tailored to the candidate's profile and the employer's stack.
 - **Preparation Checklist**: Generate an actionable, prioritized preparation plan for upcoming interviews.
+- **WhatsApp / Telegram Connector**: Link an authenticated candidate to a chat or
+  phone number, receive career commands and trigger job alerts through secured
+  webhooks. See [the messaging guide](docs/messaging.md).
+- **Semantic Matching**: Combine weighted skill coverage with local
+  candidate-to-job text similarity and expose a separate `semantic_score`.
+- **Personalized Job Alerts**: Configure country, region, keywords, remote
+  work, minimum match score and daily/weekly frequency; review history and
+  save, ignore or dismiss opportunities.
 
 ---
 
@@ -43,7 +53,7 @@ mcp-jobpilot-africa/
 │   └── jobpilot/
 │       ├── database/      # SQLite connection, schema, and demo seed
 │       ├── models/        # Pydantic v2 schemas (Job, Candidate, Application, MatchResult, ...)
-│       ├── services/      # Business logic (matching, job search, interview prep)
+│       ├── services/      # Matching, messaging, job search, interview prep
 │       ├── tools/         # FastMCP tools
 │       ├── mcp_app.py     # Shared FastMCP server instance
 │       └── server.py      # Entrypoint & CLI runner (stdio, sse, http)
@@ -161,7 +171,7 @@ deployments must run behind HTTPS.
 
 ---
 
-## 🛠️ MCP Tools Overview (19 Tools)
+## 🛠️ MCP Tools Overview (24 Tools)
 
 | Tool Name | Parameters | Description |
 | :--- | :--- | :--- |
@@ -184,6 +194,11 @@ deployments must run behind HTTPS.
 | `generate_interview_questions` | `candidate_id`, `job_id`, `question_type`, `number` | Generate targeted technical and behavioral questions. |
 | `get_application_checklist` | `candidate_id`, `job_id` | Generate a prioritized preparation checklist. |
 | `prepare_application_pack` | `candidate_id`, `job_id`, `language` | Preview four editable FR/EN documents; does not save or send an application. |
+| `refresh_configured_job_sources` | none | Refresh every Greenhouse board configured with `GREENHOUSE_SOURCES`. |
+| `get_job_alert_preferences` | `candidate_id` | Read personalized alert preferences. |
+| `update_job_alert_preferences` | `candidate_id`, filters and frequency | Configure personalized alerts. |
+| `preview_job_alerts` | `candidate_id` | Preview matching opportunities without recording delivery. |
+| `run_personalized_job_alerts` | `candidate_id` | Record newly delivered personalized alerts. |
 
 ---
 

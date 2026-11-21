@@ -5,7 +5,12 @@ from starlette.testclient import TestClient
 from jobpilot.database.connection import get_connection
 from jobpilot.services import source_service
 from jobpilot.services.job_service import create_job, get_job, search_jobs
-from jobpilot.services.source_service import GreenhouseRequest, import_greenhouse
+from jobpilot.services.source_service import (
+    GreenhouseRequest,
+    import_greenhouse,
+    list_source_refresh_runs,
+    refresh_configured_sources,
+)
 from jobpilot.web import app
 
 
@@ -104,3 +109,35 @@ def test_api_import_refreshes_catalogue_with_latest_board_and_provenance(monkeyp
     assert imported[0]["source_location"] == "Remote - Kenya"
     assert imported[0]["last_seen_at"]
     assert client.get("/api/jobs/GH-test-123").status_code == 404
+
+
+def test_configured_refresh_processes_sources_independently(monkeypatch):
+    monkeypatch.setenv(
+        "GREENHOUSE_SOURCES",
+        '[{"board":"test","company":"Test"},{"board":"broken","company":"Broken"}]',
+    )
+
+    def fetch_board(board):
+        if board == "broken":
+            raise ValueError("Unable to read Greenhouse board")
+        return {"jobs": [posting()]}
+
+    monkeypatch.setattr(source_service, "_fetch_board", fetch_board)
+    result = refresh_configured_sources()
+
+    assert result["configured"] == 2
+    assert result["successful"] == 1
+    assert result["failed"] == 1
+    assert result["results"][0]["status"] == "ok"
+    assert result["results"][1]["status"] == "error"
+
+    runs = list_source_refresh_runs()
+    assert len(runs) == 2
+    assert {run["status"] for run in runs} == {"ok", "error"}
+
+
+def test_refresh_api_requires_authentication(monkeypatch):
+    monkeypatch.setenv("GREENHOUSE_SOURCES", "[]")
+    client = TestClient(app)
+    assert client.post("/api/sources/refresh").status_code == 401
+    assert client.get("/api/sources/runs").status_code == 401

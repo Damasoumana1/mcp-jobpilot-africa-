@@ -15,3 +15,4 @@ class MatchResult(BaseModel):
     relocation_needed: bool = Field(default=False, description="Whether the candidate needs to relocate for this on-site role")
     remote_compatible: bool = Field(default=True, description="Whether remote working or same country aligns")
     mandatory_skills_met: bool = Field(default=True, description="Whether all strictly required skills are satisfied")
+    semantic_score: int = Field(default=0, ge=0, le=100, description="Semantic similarity between candidate profile and job description")
