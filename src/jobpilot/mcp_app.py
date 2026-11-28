@@ -9,5 +9,5 @@ mcp = FastMCP(
         "discover tech opportunities, match skill profiles against jobs, manage applications, "
         "and prepare for technical and behavioral interviews."
     ),
-    version="0.1.0",
+    version="0.3.0",
 )

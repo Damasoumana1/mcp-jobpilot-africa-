@@ -75,7 +75,7 @@ To build the most accessible, AI-powered career accelerator for African early-ca
 | **Add English/French Toggle in UI** | React / i18n | Moderate |
 | **Resume PDF Text Extractor** | Python / PDF | Moderate |
 | **Claude Desktop Setup Guide** | Documentation | Easy |
-| **Docker Compose for 1-Click Launch** | DevOps / Docker | Moderate |
+| **Docker Compose for 1-Click Launch** | DevOps / Docker | Completed ✅ |
 
 ---
 
