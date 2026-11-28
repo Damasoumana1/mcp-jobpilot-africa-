@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FileText, Calendar, Building2, Sparkles } from 'lucide-react';
+import { FileText, Calendar, Building2, Sparkles, Download } from 'lucide-react';
 import type { Application, ApplicationUpdate } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
 import { ApplicationFollowUp, isActiveApplication } from './ApplicationFollowUp';
 
 interface Props {
   applications: Application[];
+  candidateId?: string;
   onUpdate: (id: string, changes: ApplicationUpdate) => Promise<void>;
   onRefresh: () => void;
   onGenerateCoverLetter: (jobId: string) => void;
@@ -16,7 +17,7 @@ function localToday() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-export function ApplicationsTab({ applications, onUpdate, onRefresh, onGenerateCoverLetter }: Props) {
+export function ApplicationsTab({ applications, candidateId, onUpdate, onRefresh, onGenerateCoverLetter }: Props) {
   const { t, lang } = useLanguage();
   const fr = lang === 'fr';
   const [view, setView] = useState<'all' | 'today'>('all');
@@ -73,7 +74,17 @@ export function ApplicationsTab({ applications, onUpdate, onRefresh, onGenerateC
     <div className="bg-[#0d1424] border border-slate-800 rounded-2xl overflow-hidden">
       <div className="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex gap-2 items-center font-bold text-white"><FileText className="w-5 h-5 text-emerald-400" />{fr ? 'Candidatures' : 'Applications'}</h2>
-        <button onClick={onRefresh} className="text-xs text-slate-400 hover:text-white">{fr ? 'Actualiser' : 'Refresh'}</button>
+        <div className="flex items-center gap-3">
+          <a
+            href={`/api/applications/export${candidateId ? `?candidate_id=${encodeURIComponent(candidateId)}` : ''}`}
+            download="candidatures_jobpilot.csv"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-400" />
+            <span>{fr ? 'Exporter CSV' : 'Export CSV'}</span>
+          </a>
+          <button onClick={onRefresh} className="text-xs text-slate-400 hover:text-white">{fr ? 'Actualiser' : 'Refresh'}</button>
+        </div>
         <div className="w-full flex flex-wrap gap-2" role="group" aria-label={fr ? 'Vue des candidatures' : 'Application view'}>
           <button aria-pressed={view === 'all'} onClick={() => setView('all')} className={`rounded-lg px-3 py-2 text-sm ${view === 'all' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>{fr ? 'Toutes' : 'All'} ({applications.length})</button>
           <button aria-pressed={view === 'today'} onClick={() => setView('today')} className={`rounded-lg px-3 py-2 text-sm ${view === 'today' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>{fr ? 'À faire aujourd’hui' : 'To do today'} ({overdue + due})</button>

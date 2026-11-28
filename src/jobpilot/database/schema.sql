@@ -168,3 +168,26 @@ CREATE TABLE IF NOT EXISTS job_alert_history (
     FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
     UNIQUE(candidate_id, job_id)
 );
+
+CREATE TABLE IF NOT EXISTS interview_simulations (
+    id TEXT PRIMARY KEY,
+    candidate_id TEXT NOT NULL,
+    job_id TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    star_score INTEGER NOT NULL,
+    relevance_score INTEGER NOT NULL,
+    clarity_score INTEGER NOT NULL,
+    feedback TEXT NOT NULL,
+    strengths TEXT NOT NULL,
+    improvements TEXT NOT NULL,
+    model_answer TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
+    FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_interview_simulations_candidate
+    ON interview_simulations(candidate_id, created_at);
+

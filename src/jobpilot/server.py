@@ -17,6 +17,7 @@ import jobpilot.tools.application_tools  # noqa: F401
 import jobpilot.tools.candidate_tools  # noqa: F401
 import jobpilot.tools.interview_tools  # noqa: F401
 import jobpilot.tools.job_tools  # noqa: F401
+import jobpilot.tools.learning_tools  # noqa: F401
 
 
 class BearerTokenMiddleware:

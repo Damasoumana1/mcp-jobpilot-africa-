@@ -13,7 +13,13 @@ from starlette.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from jobpilot.models.job_analysis import JobAnalysisRequest
-from jobpilot.models.web_requests import CandidateRequest, InterviewRequest
+from jobpilot.models.web_requests import (
+    CandidateRequest,
+    CompleteSkillRequest,
+    InterviewEvaluateRequest,
+    InterviewRequest,
+    LearningPlanRequest,
+)
 from jobpilot.models.application import ApplicationUpdate
 from jobpilot.services.job_analysis_service import analyze_job, list_job_analyses
 
@@ -22,12 +28,20 @@ from jobpilot.database.seed import seed_demo_data
 from jobpilot.services.application_service import (
     create_application,
     create_application_if_absent,
+    export_applications_csv,
     generate_cover_letter,
     list_applications,
     update_application,
 )
 from jobpilot.services.candidate_service import get_candidate, list_candidates, upsert_candidate
-from jobpilot.services.interview_service import generate_interview_questions, get_application_checklist
+from jobpilot.services.interview_service import (
+    evaluate_interview_answer,
+    generate_interview_questions,
+    get_application_checklist,
+    list_interview_simulations,
+    save_interview_simulation,
+)
+from jobpilot.services.learning_service import generate_learning_plan, mark_skill_acquired
 from jobpilot.services.job_service import create_job, get_job, search_jobs
 from jobpilot.services.matching_service import match_candidate_to_job
 from jobpilot.services.resume_service import parse_resume
@@ -534,6 +548,101 @@ async def api_interview_checklist(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(e)}, status_code=400)
 
 
+async def api_interview_evaluate(request: Request) -> JSONResponse:
+    try:
+        payload = InterviewEvaluateRequest.model_validate(await request.json())
+    except ValueError:
+        return JSONResponse({"error": "candidate_id, job_id, question, and answer are required"}, status_code=400)
+    candidate_id = payload.candidate_id
+    if not can_access_candidate(current_user(request), candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    try:
+        evaluation = evaluate_interview_answer(
+            candidate_id=candidate_id,
+            job_id=payload.job_id,
+            question=payload.question,
+            answer=payload.answer,
+            language=payload.language,
+        )
+        sim = save_interview_simulation(
+            candidate_id=candidate_id,
+            job_id=payload.job_id,
+            question=payload.question,
+            answer=payload.answer,
+            evaluation=evaluation,
+        )
+        evaluation["simulation_id"] = sim["id"]
+        return JSONResponse(evaluation)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+async def api_interview_simulations(request: Request) -> JSONResponse:
+    candidate_id = (request.query_params.get("candidate_id") or "").strip()
+    if not candidate_id:
+        return JSONResponse({"error": "candidate_id is required"}, status_code=400)
+    if not can_access_candidate(current_user(request), candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    try:
+        limit = int(request.query_params.get("limit", "20"))
+    except ValueError:
+        limit = 20
+    sims = list_interview_simulations(candidate_id, limit=limit)
+    return JSONResponse(sims)
+
+
+async def api_learning_plan(request: Request) -> JSONResponse:
+    try:
+        payload = LearningPlanRequest.model_validate(await request.json())
+    except ValueError:
+        return JSONResponse({"error": "candidate_id is required"}, status_code=400)
+    candidate_id = payload.candidate_id
+    if not can_access_candidate(current_user(request), candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    try:
+        plan = generate_learning_plan(
+            candidate_id=candidate_id,
+            job_id=payload.job_id,
+            language=payload.language,
+        )
+        return JSONResponse(plan)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+async def api_complete_skill(request: Request) -> JSONResponse:
+    try:
+        payload = CompleteSkillRequest.model_validate(await request.json())
+    except ValueError:
+        return JSONResponse({"error": "candidate_id and skill_name are required"}, status_code=400)
+    candidate_id = payload.candidate_id
+    if not can_access_candidate(current_user(request), candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    try:
+        result = mark_skill_acquired(
+            candidate_id=candidate_id,
+            skill_name=payload.skill_name,
+            level=payload.level,
+        )
+        return JSONResponse(result)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+async def api_applications_export(request: Request) -> Response:
+    user = current_user(request)
+    candidate_id = request.query_params.get("candidate_id", "").strip() or None
+    if candidate_id and not can_access_candidate(user, candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    owner_user_id = user["id"] if user else None
+    csv_content = export_applications_csv(candidate_id=candidate_id, owner_user_id=owner_user_id)
+    return Response(
+        content=csv_content,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="candidatures_jobpilot.csv"'},
+    )
+
+
 async def api_copilot_chat(request: Request) -> JSONResponse:
     """Intelligent assistant endpoint answering user queries using local services."""
     payload = await request.json()
@@ -935,10 +1044,15 @@ routes = [
     Route("/api/candidates/{candidate_id}", endpoint=api_candidate_detail, methods=["GET"]),
     Route("/api/match", endpoint=api_match, methods=["POST"]),
     Route("/api/applications", endpoint=api_applications, methods=["GET", "POST"]),
+    Route("/api/applications/export", endpoint=api_applications_export, methods=["GET"]),
     Route("/api/applications/cover-letter", endpoint=api_cover_letter, methods=["POST"]),
     Route("/api/applications/{application_id}", endpoint=api_update_application, methods=["PATCH"]),
     Route("/api/interview/questions", endpoint=api_interview_questions, methods=["POST"]),
     Route("/api/interview/checklist", endpoint=api_interview_checklist, methods=["POST"]),
+    Route("/api/interview/evaluate", endpoint=api_interview_evaluate, methods=["POST"]),
+    Route("/api/interview/simulations", endpoint=api_interview_simulations, methods=["GET"]),
+    Route("/api/learning/plan", endpoint=api_learning_plan, methods=["POST"]),
+    Route("/api/learning/complete-skill", endpoint=api_complete_skill, methods=["POST"]),
     Route("/api/copilot/chat", endpoint=api_copilot_chat, methods=["POST"]),
     Mount("/static", app=StaticFiles(directory=str(STATIC_DIR)), name="static"),
     Mount("/assets", app=StaticFiles(directory=str(STATIC_DIR / "assets")), name="assets"),

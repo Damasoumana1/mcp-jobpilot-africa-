@@ -38,7 +38,11 @@ async def test_mcp_server_lists_all_tools():
         # Interview & Preparation
         "generate_interview_questions",
         "get_application_checklist",
+        "evaluate_interview_answer",
         "parse_resume",
+        # Learning & Skill Progression
+        "generate_learning_plan",
+        "mark_skill_acquired",
     }
     assert tool_names == expected_tools
 

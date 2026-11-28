@@ -1,5 +1,5 @@
 import React from 'react';
-import { Briefcase, Target, FileText, Mic, User, Bot, Sparkles } from 'lucide-react';
+import { Briefcase, Target, FileText, Mic, User, Bot, Sparkles, Bell } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface NavbarProps {
@@ -11,6 +11,7 @@ interface NavbarProps {
   userName?: string;
   onOpenAuth: () => void;
   onOpenAccount: () => void;
+  onOpenAlerts?: () => void;
   onLogout: () => void;
 }
 
@@ -23,6 +24,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   userName,
   onOpenAuth,
   onOpenAccount,
+  onOpenAlerts,
   onLogout,
 }) => {
   const { lang, setLang, t } = useLanguage();
@@ -149,6 +151,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 EN
               </button>
             </div>
+
+            {onOpenAlerts && (
+              <button
+                onClick={onOpenAlerts}
+                className="p-2.5 rounded-xl border border-slate-700/80 bg-slate-900 text-slate-300 hover:text-emerald-400 hover:border-emerald-500/50 transition-colors"
+                title={lang === 'fr' ? 'Alertes Emploi & Bot' : 'Job Alerts & Bot'}
+              >
+                <Bell className="w-4 h-4" />
+              </button>
+            )}
 
             <button
               onClick={openCopilot}

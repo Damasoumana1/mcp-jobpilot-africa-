@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Target, Sparkles, CheckCircle2, AlertTriangle, ArrowRight, RefreshCw, Layers } from 'lucide-react';
+import { Target, Sparkles, CheckCircle2, AlertTriangle, ArrowRight, RefreshCw, Layers, GraduationCap } from 'lucide-react';
 import type { Job, Candidate, MatchResult } from '../types';
 
 interface MatchingTabProps {
@@ -7,6 +7,7 @@ interface MatchingTabProps {
   candidate: Candidate;
   onGenerateCoverLetter: (jobId: string) => void;
   onApplyJob: (jobId: string) => void;
+  onOpenLearningPlan?: (jobId: string) => void;
   preselectedJobId?: string | null;
 }
 
@@ -15,6 +16,7 @@ export const MatchingTab: React.FC<MatchingTabProps> = ({
   candidate,
   onGenerateCoverLetter,
   onApplyJob,
+  onOpenLearningPlan,
   preselectedJobId,
 }) => {
   const [selectedJobId, setSelectedJobId] = useState<string>(
@@ -242,6 +244,15 @@ export const MatchingTab: React.FC<MatchingTabProps> = ({
                   </span>
                 )}
               </div>
+              {matchResult.missing_skills.length > 0 && onOpenLearningPlan && (
+                <button
+                  onClick={() => onOpenLearningPlan(selectedJob.id)}
+                  className="w-full mt-2 py-2 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
+                >
+                  <GraduationCap className="w-4 h-4 text-amber-400" />
+                  <span>Générer mon Plan d'Apprentissage IA</span>
+                </button>
+              )}
             </div>
 
           </div>

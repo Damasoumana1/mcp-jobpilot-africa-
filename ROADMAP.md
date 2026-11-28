@@ -43,19 +43,27 @@ To build the most accessible, AI-powered career accelerator for African early-ca
 
 ---
 
-### Milestone 3: Advanced AI & MCP Expansion (v0.3.0 🔮)
+### Milestone 3: Advanced AI & MCP Expansion (v0.3.0 - Completed ✅)
 - [x] **Vector Search & Semantic Matching**:
   - Local hybrid MVP completed: weighted skills plus cosine-similarity scoring
     for candidate summaries and job descriptions. Embedding-storage/vector-index
     integration remains available for a later external-model implementation.
-- [ ] **Interactive Mock Audio Interview**:
-  - Real-time voice interview simulator using Web Speech API or voice LLM endpoints.
+- [x] **Interactive Mock Audio Interview (Completed ✅)**:
+  - Real-time voice interview studio using browser Web Speech API (SpeechSynthesis voice question reading + SpeechRecognition live speech-to-text recording with waveform and timer).
+  - Structured STAR method assessment (Situation, Task, Action, Result) with composite scoring, technical relevance and clarity metrics, constructive feedback, and tailored model answers.
+  - Persistent SQLite storage (`interview_simulations` table), simulation history view, FastMCP tool `evaluate_interview_answer` and Starlette endpoints.
+- [x] **Personalized Learning Plan & Skill Gaps Bridging (Completed ✅)**:
+  - Actionable 4-week milestone roadmap based on missing skills detected in matching.
+  - Curated 100% free learning resources catalog and African-context practical project ideas.
+  - 1-click "Mark as Acquired" capability updating candidate profile in SQLite and refreshing match scores.
+  - FastMCP tools `generate_learning_plan`, `mark_skill_acquired` and interactive UI modal.
 - [x] **One-Click MCP Client Configurations**:
   - Pre-packaged configuration examples for Claude Desktop, Cursor IDE, VS Code, and remote HTTP clients.
 - [x] **WhatsApp / Telegram Bot Connector**:
   - MVP implemented: authenticated candidate linking, Telegram/WhatsApp webhooks,
-    career commands, alerts and SQLite action logs. Scheduled delivery and
-    provider account setup remain deployment-level integrations.
+    career commands, alerts and SQLite action logs.
+- [x] **Application Pipeline CSV Export**:
+  - RFC 4180 compliant CSV export of candidate tracked applications with dates, follow-up reminders and status history.
 
 ---
 

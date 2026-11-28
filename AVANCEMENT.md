@@ -1,25 +1,37 @@
 # 📊 Rapport d'Avancement Global • JobPilot Africa
-**Date de mise à jour** : 21 Novembre 2026
+**Date de mise à jour** : 28 Novembre 2026
 **Auteur & Maintainer** : Soumana Dama ([@Damasoumana1](https://github.com/Damasoumana1))  
 **Dépôt GitHub** : [github.com/Damasoumana1/mcp-jobpilot-africa-](https://github.com/Damasoumana1/mcp-jobpilot-africa-)  
 **Licence** : Open Source MIT  
 
 ---
 
-## État actuel — 21 novembre 2026
+## État actuel — 28 novembre 2026
 
-### En cours — Milestone 3
+### Complété — Milestone 3 & Nouvelles Fonctionnalités Majeures
 
-- Matching hybride en cours d'intégration : score pondéré des compétences
-  complété à 15 % par une similarité cosinus locale entre le résumé du candidat
-  et la description de l'offre, avec un nouveau champ `semantic_score`.
-- Connecteur WhatsApp / Telegram en cours : liaison des comptes candidats,
-  webhooks, commandes offres/matching/entretien, alertes et journal des actions.
-
-Les sections historiques ci-dessous décrivent le socle initial. Depuis :
-
-- 19 outils MCP, analyse explicable des offres avec historique, référentiel
-  continental de 55 membres de l'UA et import Greenhouse avec traçabilité.
+- **22 outils MCP opérationnels** enregistrés sur FastMCP et couverts par les tests.
+- **Simulation Vocale Interactive d'Entretien (Audio Mock Studio)** :
+  - Synthèse vocale de la question via Web Speech API (`SpeechSynthesis`) avec voix FR/EN.
+  - Reconnaissance vocale temps réel (`SpeechRecognition`) avec chronomètre, pulsation audio et transcription dynamique dans la zone de réponse éditable.
+  - Évaluation structurée selon la méthode **STAR** (Situation, Tâche, Action, Résultat), score global (0-100), scores de pertinence technique et de clarté.
+  - Identification des points forts et axes d'amélioration concrets, proposition d'une réponse modèle STAR adaptée au poste.
+  - Persistance SQLite (`interview_simulations`) et onglet d'historique des simulations dans le frontend.
+  - Nouvel outil MCP : `evaluate_interview_answer`.
+- **Plan d'Apprentissage Personnalisé (Chantier 10)** :
+  - Analyse des lacunes de compétences (skill gaps) détectées lors du matching.
+  - Feuille de route en 4 semaines jalonnée d'exercices et d'idées de projets pratiques contextualisés pour l'Afrique.
+  - Catalogue de ressources de formation 100% gratuites (documentation officielle, tutoriels, bootcamps).
+  - Validation en 1 clic (« Marquer comme acquise ») qui met à jour le profil du candidat dans SQLite et recalcule automatiquement le score de matching.
+  - Nouveaux outils MCP : `generate_learning_plan`, `mark_skill_acquired`.
+- **Export CSV des Candidatures (Chantier 8)** :
+  - Téléchargement en 1 clic de l'ensemble du pipeline de candidatures au format CSV conforme RFC 4180 (`GET /api/applications/export`).
+- **Panneau Alertes Emploi & Bot Messagerie dans l'Interface (Chantiers 6 & 12)** :
+  - Modale interactive dédiée aux alertes accessibles depuis la barre de navigation.
+  - Configuration des critères (pays, score minimum, télétravail exclusif, fréquence quotidienne/hebdomadaire).
+  - Liaison directe des comptes WhatsApp et Telegram avec test d'envoi immédiat.
+- **200 tests Python pytest passent à 100% au vert** (incluant interviews, learning plan, export CSV et web).
+- **Compilation TypeScript & build Vite de production 100% validés** sans avertissement.
 - Panneau Greenhouse FR/EN dans Offres Tech : aperçu sans enregistrement,
   import explicite, actualisation du catalogue et provenance sur les cartes.
 - Création et sélection de profils dans le tableau de bord, mémorisation du

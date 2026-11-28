@@ -172,3 +172,52 @@ def test_api_rejects_invalid_follow_up_without_partial_changes(payload):
     persisted = next(row for row in client.get("/api/applications").json() if row["id"] == app["id"])
     assert persisted["status"] == "interview"
     assert persisted["follow_up_date"] is None
+
+
+def test_api_interview_evaluate_and_simulations():
+    payload = {
+        "candidate_id": "DAMA-001",
+        "job_id": "JOB-001",
+        "question": "Comment gérez-vous un projet d'API ?",
+        "answer": "Dans mon précédent projet, nous avions pour mission de livrer une API Python. J'ai utilisé FastAPI pour créer les routes et pytest pour les tests. Le résultat a été un déploiement réussi à temps.",
+        "language": "fr",
+    }
+    response = client.post("/api/interview/evaluate", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert "score" in data
+    assert "star_breakdown" in data
+    assert "simulation_id" in data
+    assert data["score"] >= 60
+
+    sim_res = client.get("/api/interview/simulations", params={"candidate_id": "DAMA-001"})
+    assert sim_res.status_code == 200
+    sims = sim_res.json()
+    assert len(sims) >= 1
+    assert any(s["id"] == data["simulation_id"] for s in sims)
+
+
+def test_api_learning_plan_and_complete_skill():
+    plan_res = client.post("/api/learning/plan", json={"candidate_id": "DAMA-001", "job_id": "JOB-002", "language": "fr"})
+    assert plan_res.status_code == 200
+    plan = plan_res.json()
+    assert plan["candidate_id"] == "DAMA-001"
+    assert len(plan["milestones"]) == 4
+
+    complete_res = client.post("/api/learning/complete-skill", json={"candidate_id": "DAMA-001", "skill_name": "Kubernetes", "level": "Intermediate"})
+    assert complete_res.status_code == 200
+    result = complete_res.json()
+    assert result["status"] == "acquired"
+    assert "Kubernetes" in result["skills"]
+
+
+def test_api_applications_export_csv():
+    # Ensure at least one application exists
+    client.post("/api/applications", json={"candidate_id": "DAMA-001", "job_id": "JOB-001", "status": "saved"})
+    export_res = client.get("/api/applications/export", params={"candidate_id": "DAMA-001"})
+    assert export_res.status_code == 200
+    assert "text/csv" in export_res.headers.get("content-type", "")
+    content = export_res.text
+    assert "ID,Candidat,Entreprise,Poste,Statut" in content
+    assert "AfrikaLabs" in content or "JOB-001" in content
+

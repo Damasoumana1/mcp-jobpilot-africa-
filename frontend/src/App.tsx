@@ -13,6 +13,8 @@ import { ApplicationPackModal } from './components/ApplicationPackModal';
 import { ResumeParserModal } from './components/ResumeParserModal';
 import { AuthModal } from './components/AuthModal';
 import { AccountSettingsModal } from './components/AccountSettingsModal';
+import { LearningPlanModal } from './components/LearningPlanModal';
+import { JobAlertsModal } from './components/JobAlertsModal';
 import type { Job, Candidate, Application, ApplicationUpdate, CoverLetterResponse } from './types';
 import { CheckCircle2, AlertCircle, Bot } from 'lucide-react';
 import { useLanguage } from './i18n/LanguageContext';
@@ -50,6 +52,9 @@ export const App: React.FC = () => {
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [packJobId, setPackJobId] = useState<string | null>(null);
   const [isResumeParserOpen, setIsResumeParserOpen] = useState(false);
+  const [isLearningPlanOpen, setIsLearningPlanOpen] = useState(false);
+  const [learningPlanJobId, setLearningPlanJobId] = useState<string | null>(null);
+  const [isAlertsOpen, setIsAlertsOpen] = useState(false);
   const [coverLetterData, setCoverLetterData] = useState<CoverLetterResponse | null>(null);
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [preselectedJobIdForMatching, setPreselectedJobIdForMatching] = useState<string | null>(null);
@@ -276,6 +281,7 @@ export const App: React.FC = () => {
         userName={authUser?.full_name}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenAccount={() => setIsAccountOpen(true)}
+        onOpenAlerts={() => setIsAlertsOpen(true)}
         onLogout={handleLogout}
       />
       <AuthModal
@@ -326,6 +332,10 @@ export const App: React.FC = () => {
             candidate={candidate}
             onGenerateCoverLetter={handleGenerateCoverLetter}
             onApplyJob={handleApplyJob}
+            onOpenLearningPlan={(jobId) => {
+              setLearningPlanJobId(jobId);
+              setIsLearningPlanOpen(true);
+            }}
             preselectedJobId={preselectedJobIdForMatching}
           />
         )}
@@ -333,6 +343,7 @@ export const App: React.FC = () => {
         {activeTab === 'applications' && (
           <ApplicationsTab
             applications={applications}
+            candidateId={candidate.id}
             onUpdate={handleApplicationUpdate}
             onRefresh={fetchData}
             onGenerateCoverLetter={handleGenerateCoverLetter}
@@ -396,6 +407,34 @@ export const App: React.FC = () => {
         }}
         showToast={showToast}
       />}
+
+      {candidate && isLearningPlanOpen && (
+        <LearningPlanModal
+          key={`${candidate.id}-${learningPlanJobId || 'global'}`}
+          isOpen={isLearningPlanOpen}
+          onClose={() => setIsLearningPlanOpen(false)}
+          candidateId={candidate.id}
+          jobId={learningPlanJobId}
+          onSkillCompleted={(skill) => {
+            showToast(
+              lang === 'fr'
+                ? `Compétence ${skill} ajoutée à votre profil !`
+                : `Skill ${skill} added to your profile!`,
+              'success'
+            );
+            fetchData();
+          }}
+        />
+      )}
+
+      {candidate && isAlertsOpen && (
+        <JobAlertsModal
+          key={candidate.id}
+          isOpen={isAlertsOpen}
+          onClose={() => setIsAlertsOpen(false)}
+          candidateId={candidate.id}
+        />
+      )}
 
       {candidate && <CopilotChat
         key={candidate.id}

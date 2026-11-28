@@ -223,3 +223,41 @@ def generate_cover_letter(candidate_id: str, job_id: str, tone: str = "professio
         "linkedin_pitch": linkedin_pitch,
     }
 
+
+def export_applications_csv(
+    candidate_id: str | None = None,
+    owner_user_id: str | None = None,
+) -> str:
+    """Export tracked applications to RFC 4180 compliant CSV."""
+    import csv
+    import io
+
+    apps = list_applications(candidate_id=candidate_id, owner_user_id=owner_user_id)
+    output = io.StringIO()
+    writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+    writer.writerow([
+        "ID",
+        "Candidat",
+        "Entreprise",
+        "Poste",
+        "Statut",
+        "Date_Candidature",
+        "Prochaine_Action",
+        "Date_Relance",
+        "Notes",
+    ])
+    for app in apps:
+        writer.writerow([
+            app.get("id", ""),
+            app.get("candidate_id", ""),
+            app.get("company", ""),
+            app.get("job_title", ""),
+            app.get("status", ""),
+            app.get("applied_at", ""),
+            app.get("next_action", ""),
+            app.get("follow_up_date", "") or "",
+            app.get("notes", "") or "",
+        ])
+    return output.getvalue()
+
+

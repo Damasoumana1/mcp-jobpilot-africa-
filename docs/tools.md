@@ -147,3 +147,33 @@ Return a personalized, prioritized action checklist before submitting or attendi
   * `candidate_id` (`str`): Candidate identifier.
   * `job_id` (`str`): Job identifier.
 * **Returns:** `list[ChecklistItem]`
+
+### `evaluate_interview_answer`
+Evaluate a candidate's answer to an interview question using the STAR methodology (Situation, Task, Action, Result) and role criteria.
+* **Arguments:**
+  * `candidate_id` (`str`): Candidate identifier.
+  * `job_id` (`str`): Job identifier.
+  * `question` (`str`): Interview question asked.
+  * `answer` (`str`): Candidate's response.
+  * `language` (`str`, default: `"fr"`): Evaluation language (`"fr"` or `"en"`).
+* **Returns:** `AnswerEvaluation` (`score`, `star_score`, `relevance_score`, `clarity_score`, `star_breakdown`, `feedback`, `strengths`, `improvements`, `model_answer`)
+
+---
+
+## 5. Learning & Skill Gaps Bridging
+
+### `generate_learning_plan`
+Generate a personalized, 4-week milestone-driven learning plan with curated free resources to bridge skill gaps.
+* **Arguments:**
+  * `candidate_id` (`str`): Candidate identifier.
+  * `job_id` (`str | None`, default: `None`): Target job identifier (or general career gap analysis).
+  * `language` (`str`, default: `"fr"`): Language (`"fr"` or `"en"`).
+* **Returns:** `LearningPlan` (`target_role`, `missing_skills`, `skills_detail`, `milestones`, `summary`)
+
+### `mark_skill_acquired`
+Mark a technical or soft skill as verified/acquired on a candidate's profile to dynamically improve matching scores.
+* **Arguments:**
+  * `candidate_id` (`str`): Candidate identifier.
+  * `skill_name` (`str`): Skill to add or upgrade.
+  * `level` (`str`, default: `"Intermediate"`): Proficiency level.
+* **Returns:** `dict` with status and updated candidate skills list.
