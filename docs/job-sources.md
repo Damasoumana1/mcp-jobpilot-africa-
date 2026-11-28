@@ -1,4 +1,13 @@
-# Import d'offres Greenhouse
+# Import d'offres Tech & Sourcing ATS
+
+JobPilot Africa propose trois connecteurs publics directs, sans clé API requise, pour alimenter le catalogue d'opportunités africaines et remote internationales :
+1. **Greenhouse ATS** : `https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true`
+2. **Lever ATS** : `https://api.lever.co/v0/postings/{site}?mode=json` (e.g. Wave, Paystack, Chipper Cash)
+3. **Remotive Remote Jobs Feed** : `https://remotive.com/api/remote-jobs?category={category}&limit={limit}`
+
+---
+
+## 1. Connecteur Greenhouse ATS
 
 Le connecteur lit l'API publique Job Board de Greenhouse, sans clé et sans
 soumettre de candidature. Documentation : https://docs.greenhouse.io/job-board.html
@@ -7,7 +16,7 @@ Il faut fournir le véritable identifiant du portail employeur (`board_token`),
 pas déduire cet identifiant du nom de l'entreprise. Les portails peuvent changer
 de fournisseur ou disparaître. Un statut 404 n'est pas un catalogue vide valide.
 
-## Aperçu puis import
+### Aperçu puis import
 
 ```bash
 python -m jobpilot.services.source_service --board BOARD_TOKEN --company "Entreprise"
@@ -20,6 +29,62 @@ L'outil MCP `import_greenhouse_jobs(board, company, save=False)` et
 ```json
 {"board": "BOARD_TOKEN", "company": "Entreprise", "save": false}
 ```
+
+---
+
+## 2. Connecteur Lever ATS
+
+Le connecteur interroge l'endpoint public JSON de Lever :
+`https://api.lever.co/v0/postings/{site}?mode=json`
+
+### Utilisation
+
+```python
+# Via FastMCP
+import_lever_jobs(site="paystack", company="Paystack", save=True)
+```
+
+Ou via l'API REST Starlette :
+`POST /api/sources/lever/import`
+```json
+{
+  "site": "wave",
+  "company": "Wave Mobile Money",
+  "save": true
+}
+```
+
+* Filtre automatiquement les postes localisés dans les 55 pays de l'Union Africaine ou explicitement éligibles au télétravail (`Remote / Panafricain`).
+* Extrait les compétences techniques depuis les descriptions.
+* Enregistre la traçabilité complète dans `job_sources` (`provider = 'lever'`).
+
+---
+
+## 3. Connecteur Remotive Remote Feed
+
+Le connecteur interroge l'API ouverte de Remotive :
+`https://remotive.com/api/remote-jobs?category={category}&limit={limit}`
+
+### Utilisation
+
+```python
+# Via FastMCP
+import_remote_jobs(category="software-dev", limit=30, save=True)
+```
+
+Ou via l'API REST Starlette :
+`POST /api/sources/remote/import`
+```json
+{
+  "category": "software-dev",
+  "limit": 30,
+  "save": true
+}
+```
+
+* Filtre automatiquement les postes "Worldwide", "Global", "Anywhere" ou ciblant expressément un pays de l'Union Africaine.
+* Catégories disponibles : `software-dev`, `data`, `devops`, `product`, `qa`.
+* Enregistre la provenance (`provider = 'remotive'`).
 
 `save` doit être un booléen. Par défaut aucune offre n'est enregistrée. L'import
 peut être relancé : l'identité fournisseur + portail + identifiant externe évite

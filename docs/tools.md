@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-JobPilot Africa exposes 24 tools via the Model Context Protocol to empower AI agents and candidate workflows:
+JobPilot Africa exposes 26 tools via the Model Context Protocol to empower AI agents and candidate workflows:
 
 ---
 
@@ -9,6 +9,12 @@ JobPilot Africa exposes 24 tools via the Model Context Protocol to empower AI ag
 `get_geography` lists all 55 African Union members and five regions.
 
 `import_greenhouse_jobs` previews or explicitly imports postings from a public Greenhouse board.
+
+`import_lever_jobs` previews or explicitly imports postings from a public Lever ATS portal (e.g. Wave, Paystack).
+
+`import_remote_jobs` previews or imports worldwide and African remote software positions from the Remotive open API.
+
+`refresh_configured_job_sources` triggers automated sync of all configured Greenhouse and Lever sources.
 
 `analyze_job_offer` compares pasted offer text against a candidate and optionally saves the report.
 

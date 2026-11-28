@@ -7,7 +7,11 @@ from jobpilot.services import source_service
 from jobpilot.services.job_service import create_job, get_job, search_jobs
 from jobpilot.services.source_service import (
     GreenhouseRequest,
+    LeverRequest,
+    RemoteFeedRequest,
     import_greenhouse,
+    import_lever,
+    import_remote_feed,
     list_source_refresh_runs,
     refresh_configured_sources,
 )
@@ -141,3 +145,163 @@ def test_refresh_api_requires_authentication(monkeypatch):
     client = TestClient(app)
     assert client.post("/api/sources/refresh").status_code == 401
     assert client.get("/api/sources/runs").status_code == 401
+
+
+def test_lever_preview_and_import(monkeypatch):
+    sample_postings = [
+        {
+            "id": "lev-001",
+            "text": "Senior Backend Engineer",
+            "categories": {"location": "Lagos, Nigeria"},
+            "workplaceType": "hybrid",
+            "descriptionPlain": "We use Python, Docker and AWS for scalable payments.",
+            "applyUrl": "https://jobs.lever.co/paystack/lev-001/apply",
+            "hostedUrl": "https://jobs.lever.co/paystack/lev-001",
+        },
+        {
+            "id": "lev-002",
+            "text": "Frontend Engineer - Remote",
+            "categories": {"location": "Remote"},
+            "workplaceType": "remote",
+            "description": "<p>React and TypeScript developer</p>",
+            "applyUrl": "https://jobs.lever.co/paystack/lev-002/apply",
+            "hostedUrl": "https://jobs.lever.co/paystack/lev-002",
+        },
+        {
+            "id": "lev-003",
+            "text": "US Sales Manager",
+            "categories": {"location": "San Francisco, USA"},
+            "workplaceType": "onsite",
+            "descriptionPlain": "Sales manager for Americas.",
+            "applyUrl": "https://jobs.lever.co/paystack/lev-003/apply",
+            "hostedUrl": "https://jobs.lever.co/paystack/lev-003",
+        },
+    ]
+
+    monkeypatch.setattr(source_service, "_fetch_lever", lambda _: sample_postings)
+    req = LeverRequest(site="paystack", company="Paystack")
+    preview = import_lever(req)
+    assert preview["provider"] == "lever"
+    assert preview["fetched"] == 3
+    assert preview["eligible"] == 2
+    assert preview["skipped_location"] == 1
+    assert get_job("LEV-paystack-lev-001") is None
+
+    req.save = True
+    saved = import_lever(req)
+    assert saved["saved"] is True
+    job1 = get_job("LEV-paystack-lev-001")
+    assert job1 is not None
+    assert job1["company"] == "Paystack"
+    assert job1["country"] == "Nigeria"
+    assert job1["source"] == "lever"
+    assert "Python" in job1["skills"]
+
+    job2 = get_job("LEV-paystack-lev-002")
+    assert job2 is not None
+    assert job2["country"] == "Remote / Panafricain"
+    assert job2["remote_allowed"] == 1
+    assert "React" in job2["skills"]
+
+
+def test_lever_api_endpoint(monkeypatch):
+    sample = [
+        {
+            "id": "lev-10",
+            "text": "Mobile Dev",
+            "categories": {"location": "Dakar, Senegal"},
+            "applyUrl": "https://jobs.lever.co/wave/lev-10/apply",
+            "descriptionPlain": "Kotlin and Flutter",
+        }
+    ]
+    monkeypatch.setattr(source_service, "_fetch_lever", lambda _: sample)
+    client = TestClient(app)
+    res = client.post("/api/sources/lever/import", json={"site": "wave", "company": "Wave"})
+    assert res.status_code == 200
+    assert res.json()["eligible"] == 1
+    assert res.json()["saved"] is False
+
+    # Validation failure: invalid site token
+    bad = client.post("/api/sources/lever/import", json={"site": "wave!invalid", "company": "Wave"})
+    assert bad.status_code == 400
+
+
+def test_remotive_preview_and_import(monkeypatch):
+    feed_payload = {
+        "jobs": [
+            {
+                "id": 8801,
+                "title": "Fullstack Python Engineer",
+                "company_name": "Acme Global",
+                "candidate_required_location": "Worldwide",
+                "url": "https://remotive.com/jobs/8801",
+                "description": "<p>Python, Django, Vue and PostgreSQL developer</p>",
+            },
+            {
+                "id": 8802,
+                "title": "Data Analyst Africa",
+                "company_name": "Fintech Hub",
+                "candidate_required_location": "Egypt or Remote",
+                "url": "https://remotive.com/jobs/8802",
+                "description": "SQL and Python skills required.",
+            },
+            {
+                "id": 8803,
+                "title": "Local Store Manager",
+                "company_name": "US Local",
+                "candidate_required_location": "USA / Canada only",
+                "url": "https://remotive.com/jobs/8803",
+                "description": "Must live in California.",
+            },
+        ]
+    }
+
+    monkeypatch.setattr(source_service, "_fetch_remotive", lambda cat, lim: feed_payload)
+    req = RemoteFeedRequest(category="software-dev", limit=20)
+    preview = import_remote_feed(req)
+    assert preview["provider"] == "remotive"
+    assert preview["fetched"] == 3
+    assert preview["eligible"] == 2
+    assert preview["skipped_location"] == 1
+    assert get_job("REM-8801") is None
+
+    req.save = True
+    saved = import_remote_feed(req)
+    assert saved["saved"] is True
+    job_global = get_job("REM-8801")
+    assert job_global is not None
+    assert job_global["country"] == "Remote / Panafricain"
+    assert job_global["source"] == "remotive"
+    assert "Python" in job_global["skills"]
+
+    job_egypt = get_job("REM-8802")
+    assert job_egypt is not None
+    assert job_egypt["country"] == "Egypt"
+    assert job_egypt["source"] == "remotive"
+
+
+def test_remotive_api_endpoint(monkeypatch):
+    feed_payload = {
+        "jobs": [
+            {
+                "id": 9901,
+                "title": "Cloud Architect",
+                "company_name": "Cloud Africa",
+                "candidate_required_location": "Global",
+                "url": "https://remotive.com/jobs/9901",
+                "description": "AWS, Kubernetes, Terraform",
+            }
+        ]
+    }
+    monkeypatch.setattr(source_service, "_fetch_remotive", lambda cat, lim: feed_payload)
+    client = TestClient(app)
+    res = client.post("/api/sources/remote/import", json={"category": "software-dev", "limit": 10})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["eligible"] == 1
+    assert data["saved"] is False
+
+    # Invalid limit (must be between 1 and 100)
+    bad = client.post("/api/sources/remote/import", json={"category": "software-dev", "limit": 200})
+    assert bad.status_code == 400
+

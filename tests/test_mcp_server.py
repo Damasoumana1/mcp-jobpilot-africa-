@@ -19,6 +19,8 @@ async def test_mcp_server_lists_all_tools():
         "list_job_analyses",
         "get_geography",
         "import_greenhouse_jobs",
+        "import_lever_jobs",
+        "import_remote_jobs",
         "refresh_configured_job_sources",
         "get_job_alert_preferences",
         "update_job_alert_preferences",

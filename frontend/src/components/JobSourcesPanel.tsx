@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Database, ExternalLink, RefreshCw } from 'lucide-react';
+import { ChevronDown, Database, ExternalLink, RefreshCw, Globe, Building2 } from 'lucide-react';
 import type { Job } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
 
+type Provider = 'greenhouse' | 'lever' | 'remotive';
+
 interface ImportResult {
-  board: string;
+  provider?: string;
+  board?: string;
   saved: boolean;
   fetched: number;
   eligible: number;
@@ -16,8 +19,11 @@ export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void
   const { lang } = useLanguage();
   const fr = lang === 'fr';
   const [open, setOpen] = useState(false);
+  const [provider, setProvider] = useState<Provider>('greenhouse');
   const [board, setBoard] = useState('');
   const [company, setCompany] = useState('');
+  const [category, setCategory] = useState('software-dev');
+  const [limit, setLimit] = useState(30);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState<'preview' | 'save' | null>(null);
   const [error, setError] = useState('');
@@ -31,6 +37,12 @@ export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void
     setRefreshError(false);
     try { await onImported(); } catch { setRefreshError(true); }
   };
+
+  const handleProviderChange = (p: Provider) => {
+    setProvider(p);
+    invalidate();
+  };
+
   const collect = async (save: boolean) => {
     if (request.current) return;
     const controller = new AbortController();
@@ -39,10 +51,24 @@ export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void
     setError('');
     setRefreshError(false);
     if (!save) setResult(null);
+
+    let url = '/api/sources/greenhouse/import';
+    let body: Record<string, unknown> = { board: board.trim(), company: company.trim(), save };
+
+    if (provider === 'lever') {
+      url = '/api/sources/lever/import';
+      body = { site: board.trim(), company: company.trim(), save };
+    } else if (provider === 'remotive') {
+      url = '/api/sources/remote/import';
+      body = { category: category.trim(), limit: Number(limit) || 30, save };
+    }
+
     try {
-      const response = await fetch('/api/sources/greenhouse/import', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ board: board.trim(), company: company.trim(), save }),
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify(body),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
@@ -66,68 +92,268 @@ export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void
   };
 
   const inputClass = 'w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white disabled:opacity-60';
-  return <section className="rounded-2xl border border-slate-800 bg-[#0d1424] overflow-hidden">
-    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="job-sources-content"
-      className="w-full flex items-center gap-3 p-5 text-left hover:bg-slate-800/30 transition-colors">
-      <Database className="w-5 h-5 text-cyan-400 shrink-0" />
-      <span className="flex-1"><span className="block font-semibold text-white">{fr ? 'Importer des offres · Greenhouse' : 'Import jobs · Greenhouse'}</span>
-        <span className="block text-xs text-slate-400 mt-1">{fr ? 'Prévisualisez un portail employeur avant d’ajouter ses offres au catalogue.' : 'Preview an employer board before adding its jobs to the catalogue.'}</span></span>
-      <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
-    </button>
-    <div id="job-sources-content" hidden={!open} className="border-t border-slate-800 p-5 space-y-5">
-      <form onSubmit={event => { event.preventDefault(); void collect(false); }} className="grid sm:grid-cols-2 gap-4">
-        <label className="text-sm text-slate-300" htmlFor="source-board">{fr ? 'Identifiant du portail Greenhouse' : 'Greenhouse board token'}
-          <input id="source-board" value={board} onChange={event => { setBoard(event.target.value); invalidate(); }}
-            required pattern="[a-zA-Z0-9_-]{1,100}" maxLength={100} disabled={!!busy} autoComplete="off"
-            aria-describedby="source-board-help" className={`${inputClass} mt-2`} />
-        </label>
-        <label className="text-sm text-slate-300" htmlFor="source-company">{fr ? 'Nom de l’entreprise' : 'Company name'}
-          <input id="source-company" value={company} onChange={event => { setCompany(event.target.value); invalidate(); }}
-            required maxLength={300} disabled={!!busy} className={`${inputClass} mt-2`} />
-        </label>
-        <p id="source-board-help" className="sm:col-span-2 text-xs text-slate-400">
-          {fr ? 'Utilisez l’identifiant exact du portail employeur, pas son URL. Le nom de l’entreprise est fourni par vous.' : 'Use the employer’s exact board token, not its URL. The company name is supplied by you.'}
-        </p>
-        <button type="submit" disabled={!!busy || !board.trim() || !company.trim()}
-          className="sm:col-span-2 justify-self-start rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 px-4 py-2 text-sm font-semibold disabled:opacity-50 flex gap-2 items-center">
-          {busy && <RefreshCw className="w-4 h-4 animate-spin" />}
-          {busy === 'preview' ? (fr ? 'Collecte en cours…' : 'Fetching…') : (fr ? 'Prévisualiser les offres' : 'Preview jobs')}
-        </button>
-      </form>
-      <p className="text-xs text-slate-400 leading-relaxed">
-        {fr ? 'Seules les annonces dont la localisation nomme un pays africain sont retenues. Les mentions « Remote », « Africa » ou « EMEA » sans pays sont ignorées. Tous les niveaux d’expérience peuvent être présents ; le télétravail ne garantit pas votre éligibilité. Les offres disparues du portail ne sont pas automatiquement fermées.'
-          : 'Only postings whose location names an African country are retained. “Remote”, “Africa” or “EMEA” without a country are skipped. All experience levels may be included; remote work does not guarantee eligibility. Jobs missing from the board are not automatically closed.'}
-      </p>
-      {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">{error}</p>}
-      {result && <div className="space-y-4">
-        <div role="status" className={`rounded-xl border p-4 ${result.saved ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 text-slate-200'}`}>
-          <p className="font-semibold">{result.saved
-            ? (fr ? `${result.eligible} offre(s) enregistrée(s) ou actualisée(s).` : `${result.eligible} job(s) saved or updated.`)
-            : (fr ? 'Aperçu uniquement : aucune offre enregistrée.' : 'Preview only: no jobs saved.')}</p>
-          <p className="text-sm mt-1">{result.fetched} {fr ? 'annonces reçues' : 'postings fetched'} · {result.eligible} {fr ? 'retenues' : 'retained'} · {result.skipped_location} {fr ? 'ignorées pour leur localisation' : 'skipped by location'}</p>
-        </div>
-        {!result.eligible && <p className="text-sm text-slate-300">{fr ? 'Aucune offre retenue sur ce portail. Essayez un autre identifiant ou vérifiez les localisations publiées.' : 'No jobs retained on this board. Try another token or check the published locations.'}</p>}
-        <ul className="space-y-3">{result.offers.slice(0, visible).map(offer => <li key={offer.id} className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-2">
-          <div className="flex flex-wrap justify-between gap-2">
-            <h3 className="font-semibold text-white break-words">{offer.title}</h3>
-            <span className="text-xs text-cyan-300">Greenhouse</span>
-          </div>
-          <p className="text-sm text-slate-300">{offer.company} · {offer.source_location || offer.country}</p>
-          <p className="text-xs text-slate-400">{fr ? 'Compétences mentionnées : ' : 'Mentioned skills: '}{offer.skills?.join(', ') || (fr ? 'non détectées' : 'none detected')}</p>
-          {offer.application_url?.startsWith('https://') && <a className="inline-flex items-center gap-1 text-xs text-cyan-300 hover:underline" href={offer.application_url} target="_blank" rel="noreferrer">{fr ? 'Voir l’annonce employeur' : 'View employer posting'}<ExternalLink className="w-3 h-3" /></a>}
-        </li>)}</ul>
-        {result.offers.length > visible && <button type="button" className="text-sm text-cyan-300" onClick={() => setVisible(value => value + 10)}>{fr ? 'Afficher plus d’offres' : 'Show more jobs'} ({visible}/{result.offers.length})</button>}
-        {!!result.eligible && !result.saved && <div className="space-y-2">
-          <p className="text-xs text-slate-400">{fr ? 'L’import relit le portail : son contenu peut changer depuis cet aperçu. Un nouvel import actualise les annonces déjà connues sans les dupliquer.' : 'Import fetches the board again: its content may have changed since this preview. Reimporting updates known postings without duplicating them.'}</p>
-          <button type="button" disabled={!!busy} onClick={() => void collect(true)} className="rounded-xl bg-emerald-500 text-slate-950 px-4 py-2 font-semibold text-sm disabled:opacity-50">
-            {busy === 'save' ? (fr ? 'Import en cours…' : 'Importing…') : (fr ? 'Importer dans le catalogue' : 'Import into catalogue')}
+
+  const isFormValid = provider === 'remotive'
+    ? category.trim().length > 0 && limit >= 1
+    : board.trim().length > 0 && company.trim().length > 0;
+
+  return (
+    <section className="rounded-2xl border border-slate-800 bg-[#0d1424] overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls="job-sources-content"
+        className="w-full flex items-center gap-3 p-5 text-left hover:bg-slate-800/30 transition-colors"
+      >
+        <Database className="w-5 h-5 text-cyan-400 shrink-0" />
+        <span className="flex-1">
+          <span className="block font-semibold text-white">
+            {fr ? 'Sourcing & Scraping ATS · Greenhouse, Lever & Remotive' : 'ATS Sourcing & Remote Feeds · Greenhouse, Lever & Remotive'}
+          </span>
+          <span className="block text-xs text-slate-400 mt-1">
+            {fr
+              ? 'Connecteurs publics directs sans clé API : prévisualisez puis importez les opportunités africaines et remote.'
+              : 'Direct public connectors without API keys: preview and import African & remote opportunities.'}
+          </span>
+        </span>
+        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      <div id="job-sources-content" hidden={!open} className="border-t border-slate-800 p-5 space-y-5">
+        {/* Provider Switcher Tabs */}
+        <div className="flex flex-wrap gap-2 p-1 bg-slate-900/60 rounded-xl border border-slate-800 w-fit">
+          <button
+            type="button"
+            onClick={() => handleProviderChange('greenhouse')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              provider === 'greenhouse' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            Greenhouse ATS
           </button>
-        </div>}
-        {refreshError && <div role="alert" className="text-sm text-amber-300">
-          <p>{fr ? 'Import enregistré, mais le catalogue affiché n’a pas pu être actualisé.' : 'Import saved, but the displayed catalogue could not be refreshed.'}</p>
-          <button type="button" onClick={() => void refresh()} className="underline">{fr ? 'Actualiser le catalogue' : 'Refresh catalogue'}</button>
-        </div>}
-      </div>}
-    </div>
-  </section>;
+          <button
+            type="button"
+            onClick={() => handleProviderChange('lever')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              provider === 'lever' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            Lever ATS
+          </button>
+          <button
+            type="button"
+            onClick={() => handleProviderChange('remotive')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              provider === 'remotive' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            Remotive Remote Feed
+          </button>
+        </div>
+
+        <form onSubmit={event => { event.preventDefault(); void collect(false); }} className="grid sm:grid-cols-2 gap-4">
+          {provider === 'remotive' ? (
+            <>
+              <label className="text-sm text-slate-300" htmlFor="remote-category">
+                {fr ? 'Catégorie d’ingénierie' : 'Job category'}
+                <select
+                  id="remote-category"
+                  value={category}
+                  onChange={event => { setCategory(event.target.value); invalidate(); }}
+                  disabled={!!busy}
+                  className={`${inputClass} mt-2`}
+                >
+                  <option value="software-dev">Software Development (Fullstack, Backend, Frontend)</option>
+                  <option value="data">Data & AI</option>
+                  <option value="devops">DevOps & Cloud</option>
+                  <option value="product">Product Management</option>
+                  <option value="qa">QA & Testing</option>
+                </select>
+              </label>
+
+              <label className="text-sm text-slate-300" htmlFor="remote-limit">
+                {fr ? 'Nombre d’annonces à explorer' : 'Fetch limit'}
+                <input
+                  id="remote-limit"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={limit}
+                  onChange={event => { setLimit(Number(event.target.value)); invalidate(); }}
+                  disabled={!!busy}
+                  className={`${inputClass} mt-2`}
+                />
+              </label>
+
+              <p className="sm:col-span-2 text-xs text-slate-400">
+                {fr
+                  ? 'Filtre automatiquement les offres mondiales (Worldwide/Anywhere) et celles mentionnant les pays membres de l’Union Africaine.'
+                  : 'Automatically filters for Worldwide/Anywhere remote roles and opportunities targeting African Union member states.'}
+              </p>
+            </>
+          ) : (
+            <>
+              <label className="text-sm text-slate-300" htmlFor="source-board">
+                {provider === 'lever'
+                  ? (fr ? 'Identifiant du site Lever (ex: paystack, wave)' : 'Lever site token (e.g. paystack, wave)')
+                  : (fr ? 'Identifiant du portail Greenhouse (ex: canonical)' : 'Greenhouse board token (e.g. canonical)')}
+                <input
+                  id="source-board"
+                  value={board}
+                  onChange={event => { setBoard(event.target.value); invalidate(); }}
+                  required
+                  pattern="[a-zA-Z0-9_-]{1,100}"
+                  maxLength={100}
+                  disabled={!!busy}
+                  autoComplete="off"
+                  placeholder={provider === 'lever' ? 'wave' : 'canonical'}
+                  className={`${inputClass} mt-2`}
+                />
+              </label>
+
+              <label className="text-sm text-slate-300" htmlFor="source-company">
+                {fr ? 'Nom de l’entreprise' : 'Company name'}
+                <input
+                  id="source-company"
+                  value={company}
+                  onChange={event => { setCompany(event.target.value); invalidate(); }}
+                  required
+                  maxLength={300}
+                  disabled={!!busy}
+                  placeholder={provider === 'lever' ? 'Wave Mobile Money' : 'Canonical'}
+                  className={`${inputClass} mt-2`}
+                />
+              </label>
+
+              <p className="sm:col-span-2 text-xs text-slate-400">
+                {provider === 'lever'
+                  ? (fr ? 'Utilise l’API publique https://api.lever.co/v0/postings/{site}?mode=json' : 'Queries Lever public API https://api.lever.co/v0/postings/{site}?mode=json')
+                  : (fr ? 'Utilise l’API publique Greenhouse Boards sans authentification requise.' : 'Queries public Greenhouse Boards API without authentication.')}
+              </p>
+            </>
+          )}
+
+          <button
+            type="submit"
+            disabled={!!busy || !isFormValid}
+            className="sm:col-span-2 justify-self-start rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 px-4 py-2 text-sm font-semibold disabled:opacity-50 flex gap-2 items-center"
+          >
+            {busy && <RefreshCw className="w-4 h-4 animate-spin" />}
+            {busy === 'preview' ? (fr ? 'Collecte en cours…' : 'Fetching…') : (fr ? 'Prévisualiser les offres' : 'Preview jobs')}
+          </button>
+        </form>
+
+        <p className="text-xs text-slate-400 leading-relaxed">
+          {fr
+            ? 'Seules les annonces ciblant l’Afrique ou les postes éligibles au télétravail mondial sont retenues. Les compétences sont extraites et associées automatiquement.'
+            : 'Only postings targeting Africa or worldwide remote-eligible postings are retained. Skills are extracted and linked automatically.'}
+        </p>
+
+        {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">{error}</p>}
+
+        {result && (
+          <div className="space-y-4">
+            <div
+              role="status"
+              className={`rounded-xl border p-4 ${
+                result.saved ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 text-slate-200'
+              }`}
+            >
+              <p className="font-semibold">
+                {result.saved
+                  ? (fr ? `${result.eligible} offre(s) enregistrée(s) ou actualisée(s).` : `${result.eligible} job(s) saved or updated.`)
+                  : (fr ? 'Aperçu uniquement : aucune offre enregistrée.' : 'Preview only: no jobs saved.')}
+              </p>
+              <p className="text-sm mt-1">
+                {result.fetched} {fr ? 'annonces reçues' : 'postings fetched'} · {result.eligible} {fr ? 'retenues' : 'retained'} · {result.skipped_location} {fr ? 'ignorées pour leur localisation' : 'skipped by location'}
+              </p>
+            </div>
+
+            {!result.eligible && (
+              <p className="text-sm text-slate-300">
+                {fr
+                  ? 'Aucune offre retenue avec ces paramètres. Essayez un autre identifiant ou une autre catégorie.'
+                  : 'No jobs retained with these parameters. Try another token or category.'}
+              </p>
+            )}
+
+            <ul className="space-y-3">
+              {result.offers.slice(0, visible).map(offer => (
+                <li key={offer.id} className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-2">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <h3 className="font-semibold text-white break-words">{offer.title}</h3>
+                    <span className="text-xs px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-cyan-300 font-mono">
+                      {offer.source || provider}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-300">
+                    {offer.company} · {offer.source_location || offer.country}
+                    {offer.remote_allowed ? (
+                      <span className="ml-2 text-xs text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-800/40">
+                        Remote OK
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {fr ? 'Compétences détectées : ' : 'Detected skills: '}
+                    {offer.skills?.join(', ') || (fr ? 'non détectées' : 'none detected')}
+                  </p>
+                  {offer.application_url?.startsWith('https://') && (
+                    <a
+                      className="inline-flex items-center gap-1 text-xs text-cyan-300 hover:underline"
+                      href={offer.application_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {fr ? 'Voir l’annonce employeur' : 'View employer posting'}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+
+            {result.offers.length > visible && (
+              <button
+                type="button"
+                className="text-sm text-cyan-300"
+                onClick={() => setVisible(value => value + 10)}
+              >
+                {fr ? 'Afficher plus d’offres' : 'Show more jobs'} ({visible}/{result.offers.length})
+              </button>
+            )}
+
+            {!!result.eligible && !result.saved && (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-400">
+                  {fr
+                    ? 'L’import enregistre les offres sélectionnées dans votre base locale avec traçabilité et détection de compétences.'
+                    : 'Import records selected postings into your local database with provenance tracking and skill matching.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => void collect(true)}
+                  className="rounded-xl bg-emerald-500 text-slate-950 px-4 py-2 font-semibold text-sm disabled:opacity-50"
+                >
+                  {busy === 'save' ? (fr ? 'Import en cours…' : 'Importing…') : (fr ? 'Importer dans le catalogue' : 'Import into catalogue')}
+                </button>
+              </div>
+            )}
+
+            {refreshError && (
+              <div role="alert" className="text-sm text-amber-300">
+                <p>{fr ? 'Import enregistré, mais le catalogue affiché n’a pas pu être actualisé.' : 'Import saved, but the displayed catalogue could not be refreshed.'}</p>
+                <button type="button" onClick={() => void refresh()} className="underline">{fr ? 'Actualiser le catalogue' : 'Refresh catalogue'}</button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
 }

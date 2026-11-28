@@ -10,7 +10,14 @@
 
 ### Complété — Milestone 3 & Nouvelles Fonctionnalités Majeures
 
-- **22 outils MCP opérationnels** enregistrés sur FastMCP et couverts par les tests.
+- **26 outils MCP opérationnels** enregistrés sur FastMCP et couverts par les tests.
+- **Connecteurs ATS & Scraping d'Offres Multi-Plateformes (Chantier Sourcing)** :
+  - **Connecteur Greenhouse ATS** : aperçu et import transactionnel depuis les portails d'entreprises.
+  - **Connecteur Lever ATS** : extraction des offres tech pour les entreprises africaines utilisant Lever (Wave, Paystack, Chipper Cash) via l'API publique `https://api.lever.co/v0/postings/{site}?mode=json`.
+  - **Connecteur Remotive Remote Feed** : ingestion d'opportunités d'ingénierie ouvertes au télétravail mondial (« Worldwide » / « Anywhere ») et ciblant les pays de l'Union Africaine via `https://remotive.com/api/remote-jobs`.
+  - Nouveaux outils FastMCP : `import_lever_jobs`, `import_remote_jobs`.
+  - Nouvelles routes REST API : `POST /api/sources/lever/import`, `POST /api/sources/remote/import`.
+  - Interface utilisateur unifiée `JobSourcesPanel` avec onglets Greenhouse / Lever / Remotive.
 - **Simulation Vocale Interactive d'Entretien (Audio Mock Studio)** :
   - Synthèse vocale de la question via Web Speech API (`SpeechSynthesis`) avec voix FR/EN.
   - Reconnaissance vocale temps réel (`SpeechRecognition`) avec chronomètre, pulsation audio et transcription dynamique dans la zone de réponse éditable.

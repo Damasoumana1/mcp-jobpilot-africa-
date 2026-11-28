@@ -8,7 +8,11 @@ from jobpilot.services.job_service import get_job, search_jobs
 from jobpilot.geography import COUNTRIES, REGIONS
 from jobpilot.services.source_service import (
     GreenhouseRequest,
+    LeverRequest,
+    RemoteFeedRequest,
     import_greenhouse,
+    import_lever,
+    import_remote_feed,
     refresh_configured_sources,
 )
 from jobpilot.services.job_alert_service import (
@@ -27,6 +31,25 @@ def import_greenhouse_jobs_tool(board: str, company: str, save: bool = False) ->
     are skipped. No application is submitted and closures are not inferred.
     """
     return import_greenhouse(GreenhouseRequest(board=board, company=company, save=save))
+
+
+@mcp.tool(name="import_lever_jobs")
+def import_lever_jobs_tool(site: str, company: str, save: bool = False) -> dict:
+    """Preview African tech postings from a public Lever ATS portal; save explicitly.
+
+    Extracts postings from https://api.lever.co/v0/postings/{site}?mode=json.
+    Matches African countries or remote eligibility.
+    """
+    return import_lever(LeverRequest(site=site, company=company, save=save))
+
+
+@mcp.tool(name="import_remote_jobs")
+def import_remote_jobs_tool(category: str = "software-dev", limit: int = 30, save: bool = False) -> dict:
+    """Preview or import worldwide and African remote jobs from Remotive API.
+
+    Filters jobs eligible for candidates based anywhere or in African countries.
+    """
+    return import_remote_feed(RemoteFeedRequest(category=category, limit=limit, save=save))
 
 
 @mcp.tool(name="refresh_configured_job_sources")

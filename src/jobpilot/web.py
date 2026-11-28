@@ -48,7 +48,11 @@ from jobpilot.services.resume_service import parse_resume
 from jobpilot.geography import COUNTRIES, REGIONS
 from jobpilot.services.source_service import (
     GreenhouseRequest,
+    LeverRequest,
+    RemoteFeedRequest,
     import_greenhouse,
+    import_lever,
+    import_remote_feed,
     list_source_refresh_runs,
     refresh_configured_sources,
 )
@@ -985,6 +989,30 @@ async def api_greenhouse_import(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=502)
 
 
+async def api_lever_import(request: Request) -> JSONResponse:
+    try:
+        payload = LeverRequest.model_validate(await request.json())
+    except ValueError:
+        return JSONResponse({"error": "Invalid site, company or save flag"}, status_code=400)
+    try:
+        result = await run_in_threadpool(import_lever, payload)
+        return JSONResponse(result)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502)
+
+
+async def api_remote_feed_import(request: Request) -> JSONResponse:
+    try:
+        payload = RemoteFeedRequest.model_validate(await request.json())
+    except ValueError:
+        return JSONResponse({"error": "Invalid category, limit or save flag"}, status_code=400)
+    try:
+        result = await run_in_threadpool(import_remote_feed, payload)
+        return JSONResponse(result)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502)
+
+
 async def api_refresh_sources(request: Request) -> JSONResponse:
     user = current_user(request)
     if not user:
@@ -1030,6 +1058,8 @@ routes = [
     Route("/api/applications/pack/download", endpoint=api_application_pack, methods=["POST"]),
     Route("/api/applications/save", endpoint=api_save_application, methods=["POST"]),
     Route("/api/sources/greenhouse/import", endpoint=api_greenhouse_import, methods=["POST"]),
+    Route("/api/sources/lever/import", endpoint=api_lever_import, methods=["POST"]),
+    Route("/api/sources/remote/import", endpoint=api_remote_feed_import, methods=["POST"]),
     Route("/api/sources/refresh", endpoint=api_refresh_sources, methods=["POST"]),
     Route("/api/sources/runs", endpoint=api_source_refresh_runs, methods=["GET"]),
     Route("/api/geography", endpoint=api_geography, methods=["GET"]),
