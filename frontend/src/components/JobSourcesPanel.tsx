@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Database, ExternalLink, RefreshCw, Globe, Building2 } from 'lucide-react';
+import { ChevronDown, Database, ExternalLink, RefreshCw, Globe, Building2, Zap, CheckCircle2 } from 'lucide-react';
 import type { Job } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -13,6 +13,21 @@ interface ImportResult {
   eligible: number;
   skipped_location: number;
   offers: Job[];
+}
+
+interface SchedulerStatus {
+  enabled: boolean;
+  is_running: boolean;
+  interval_hours: number;
+  last_run_at: string | null;
+  next_run_at: string | null;
+  run_count: number;
+  last_summary?: {
+    status: string;
+    jobs_saved: number;
+    sources_checked: number;
+    alerts_sent: number;
+  } | null;
 }
 
 export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void> }) {
@@ -29,6 +44,9 @@ export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void
   const [error, setError] = useState('');
   const [refreshError, setRefreshError] = useState(false);
   const [visible, setVisible] = useState(10);
+  const [schedulerStatus, setSchedulerStatus] = useState<SchedulerStatus | null>(null);
+  const [triggeringCycle, setTriggeringCycle] = useState(false);
+  const [cycleMessage, setCycleMessage] = useState('');
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
@@ -36,6 +54,45 @@ export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void
   const refresh = async () => {
     setRefreshError(false);
     try { await onImported(); } catch { setRefreshError(true); }
+  };
+
+  const fetchSchedulerStatus = async () => {
+    try {
+      const res = await fetch('/api/scheduler/status');
+      if (res.ok) {
+        setSchedulerStatus(await res.json());
+      }
+    } catch {
+      // silent fallback
+    }
+  };
+
+  useEffect(() => {
+    if (open) {
+      void fetchSchedulerStatus();
+    }
+  }, [open]);
+
+  const runCycleNow = async () => {
+    setTriggeringCycle(true);
+    setCycleMessage('');
+    try {
+      const res = await fetch('/api/scheduler/run', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur lors du cycle autonome');
+      setCycleMessage(
+        fr
+          ? `Cycle terminé : ${data.sources_checked} sources vérifiées, ${data.jobs_saved} offres enregistrées, ${data.alerts_sent} alertes évaluées/envoyées.`
+          : `Cycle completed: ${data.sources_checked} sources checked, ${data.jobs_saved} jobs saved, ${data.alerts_sent} alerts evaluated/sent.`
+      );
+      await refresh();
+      await fetchSchedulerStatus();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erreur';
+      setCycleMessage(`${fr ? 'Échec du cycle :' : 'Cycle failed:'} ${msg}`);
+    } finally {
+      setTriggeringCycle(false);
+    }
   };
 
   const handleProviderChange = (p: Provider) => {
@@ -108,19 +165,88 @@ export function JobSourcesPanel({ onImported }: { onImported: () => Promise<void
       >
         <Database className="w-5 h-5 text-cyan-400 shrink-0" />
         <span className="flex-1">
-          <span className="block font-semibold text-white">
-            {fr ? 'Sourcing & Scraping ATS · Greenhouse, Lever & Remotive' : 'ATS Sourcing & Remote Feeds · Greenhouse, Lever & Remotive'}
+          <span className="flex items-center gap-2">
+            <span className="block font-semibold text-white">
+              {fr ? 'Sourcing & Scraping ATS · Greenhouse, Lever & Remotive' : 'ATS Sourcing & Remote Feeds · Greenhouse, Lever & Remotive'}
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              {fr ? 'Autonome' : 'Autonomous'}
+            </span>
           </span>
           <span className="block text-xs text-slate-400 mt-1">
             {fr
-              ? 'Connecteurs publics directs sans clé API : prévisualisez puis importez les opportunités africaines et remote.'
-              : 'Direct public connectors without API keys: preview and import African & remote opportunities.'}
+              ? 'Connecteurs publics directs sans clé API : synchronisation autonome en arrière-plan et imports ciblés.'
+              : 'Direct public connectors without API keys: autonomous background sync and targeted imports.'}
           </span>
         </span>
         <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       <div id="job-sources-content" hidden={!open} className="border-t border-slate-800 p-5 space-y-5">
+        {/* Autonomous Background Sync Banner */}
+        <div className="rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/40 via-purple-950/20 to-slate-900/60 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="relative flex items-center justify-center p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-300">
+                <Zap className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">
+                  {fr ? 'Moteur de Recherche Autonome' : 'Autonomous Search Engine'}
+                </span>
+                <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <span>
+                    {fr
+                      ? `Synchronisation automatique active (toutes les ${schedulerStatus?.interval_hours || 6}h)`
+                      : `Active background sync (every ${schedulerStatus?.interval_hours || 6}h)`}
+                  </span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                </h4>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void runCycleNow()}
+              disabled={triggeringCycle}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${triggeringCycle ? 'animate-spin' : ''}`} />
+              {triggeringCycle ? (fr ? 'Cycle en cours…' : 'Running cycle…') : (fr ? 'Lancer un cycle maintenant' : 'Run cycle now')}
+            </button>
+          </div>
+          <p className="text-xs text-slate-400">
+            {fr
+              ? 'Le serveur scrute automatiquement et périodiquement les portails Greenhouse, Lever et Remotive, filtre les opportunités pour l’Afrique et alerte les candidats correspondants par Telegram ou WhatsApp.'
+              : 'The server autonomously scans Greenhouse, Lever and Remotive feeds in background, filters African & remote roles, and alerts matching candidates via Telegram or WhatsApp.'}
+          </p>
+          {schedulerStatus?.last_run_at && (
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-400 border-t border-slate-800/80 pt-2.5">
+              <span>
+                {fr ? 'Dernier cycle : ' : 'Last cycle: '}
+                <strong className="text-slate-300">{new Date(schedulerStatus.last_run_at).toLocaleString()}</strong>
+              </span>
+              {schedulerStatus.next_run_at && (
+                <span>
+                  {fr ? 'Prochain cycle : ' : 'Next cycle: '}
+                  <strong className="text-indigo-300">{new Date(schedulerStatus.next_run_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>
+                </span>
+              )}
+              {schedulerStatus.last_summary && (
+                <span className="text-emerald-300 inline-flex items-center gap-1 font-medium">
+                  <CheckCircle2 className="w-3 h-3" />
+                  {schedulerStatus.last_summary.jobs_saved} {fr ? 'offres enregistrées' : 'jobs saved'} · {schedulerStatus.last_summary.alerts_sent} {fr ? 'alertes envoyées' : 'alerts sent'}
+                </span>
+              )}
+            </div>
+          )}
+          {cycleMessage && (
+            <div className="text-xs p-2.5 rounded-lg bg-indigo-950/60 border border-indigo-800/40 text-indigo-200">
+              {cycleMessage}
+            </div>
+          )}
+        </div>
+
         {/* Provider Switcher Tabs */}
         <div className="flex flex-wrap gap-2 p-1 bg-slate-900/60 rounded-xl border border-slate-800 w-fit">
           <button

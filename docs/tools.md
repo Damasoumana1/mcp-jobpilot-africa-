@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-JobPilot Africa exposes 26 tools via the Model Context Protocol to empower AI agents and candidate workflows:
+JobPilot Africa exposes 28 tools via the Model Context Protocol to empower AI agents and candidate workflows:
 
 ---
 
@@ -15,6 +15,10 @@ JobPilot Africa exposes 26 tools via the Model Context Protocol to empower AI ag
 `import_remote_jobs` previews or imports worldwide and African remote software positions from the Remotive open API.
 
 `refresh_configured_job_sources` triggers automated sync of all configured Greenhouse and Lever sources.
+
+`trigger_autonomous_discovery_cycle` executes an immediate end-to-end autonomous cycle (scraping + matching + alert dispatching).
+
+`get_autonomous_scheduler_status` inspects background scheduler status, intervals, and last execution summary.
 
 `analyze_job_offer` compares pasted offer text against a candidate and optionally saves the report.
 

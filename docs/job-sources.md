@@ -86,6 +86,33 @@ Ou via l'API REST Starlette :
 * Catégories disponibles : `software-dev`, `data`, `devops`, `product`, `qa`.
 * Enregistre la provenance (`provider = 'remotive'`).
 
+---
+
+## 4. Moteur de Recherche et Scraping 100% Autonome
+
+JobPilot Africa dispose d'un **planificateur d'arrière-plan autonome** (`AutonomousScheduler`) intégré au cycle de vie du serveur web (`lifespan`). Il fonctionne en totale indépendance sans aucune intervention humaine :
+
+### Fonctionnement du cycle autonome
+1. **Scraping multi-sources** : Ingestion automatique des portails Greenhouse configurés ou par défaut, des sites Lever ATS (Wave, Paystack...) et du flux mondial Remotive.
+2. **Matching & Évaluation** : Détection immédiate des correspondances avec les candidats actifs ayant activé leurs alertes.
+3. **Notification en direct** : Envoi instantané d'une alerte personnalisée par WhatsApp ou Telegram si le candidat a connecté son compte.
+4. **Traçabilité & Métriques** : Sauvegarde de chaque exécution dans la table `autonomous_scheduler_runs`.
+
+### Variables d'environnement
+* `AUTO_SCRAPE_ENABLED` : `1` (activé par défaut, `0` pour désactiver).
+* `AUTO_SCRAPE_INTERVAL_HOURS` : Intervalle en heures entre deux cycles (défaut : `6`, min : `1`, max : `168`).
+
+### Déclenchement & Inspection
+* **API REST** :
+  - `GET /api/scheduler/status` : État, intervalle, dernier et prochain cycle.
+  - `POST /api/scheduler/run` : Déclenche un cycle immédiat.
+  - `POST /api/scheduler/config` : Met à jour la cadence ou l'état actif/pause.
+* **Outils FastMCP** :
+  - `trigger_autonomous_discovery_cycle` : Déclenche le cycle complet à la demande d'un agent IA.
+  - `get_autonomous_scheduler_status` : Consultez l'état du scheduler.
+* **Interface Web** :
+  - Bandeau interactif dans l'onglet Offres Tech avec indicateur pulsant, suivi du prochain passage et bouton de lancement instantané.
+
 `save` doit être un booléen. Par défaut aucune offre n'est enregistrée. L'import
 peut être relancé : l'identité fournisseur + portail + identifiant externe évite
 les doublons. La mise à jour de la collecte est transactionnelle et conserve la

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from starlette.applications import Starlette
@@ -77,6 +78,7 @@ from jobpilot.services.job_alert_service import (
     list_job_alert_history,
     update_job_alert_preferences,
 )
+from jobpilot.services.scheduler_service import scheduler_manager
 from starlette.concurrency import run_in_threadpool
 
 from jobpilot.models.auth import (
@@ -1035,6 +1037,41 @@ async def api_source_refresh_runs(request: Request) -> JSONResponse:
     return JSONResponse(list_source_refresh_runs(limit))
 
 
+async def api_scheduler_status(request: Request) -> JSONResponse:
+    return JSONResponse(scheduler_manager.get_status())
+
+
+async def api_scheduler_trigger(request: Request) -> JSONResponse:
+    user = current_user(request)
+    if not user:
+        return JSONResponse({"error": "Authentication required"}, status_code=401)
+    summary = await scheduler_manager.trigger_now()
+    return JSONResponse(summary)
+
+
+async def api_scheduler_configure(request: Request) -> JSONResponse:
+    user = current_user(request)
+    if not user:
+        return JSONResponse({"error": "Authentication required"}, status_code=401)
+    try:
+        body = await request.json()
+        enabled = body.get("enabled")
+        interval_hours = body.get("interval_hours")
+        status = scheduler_manager.configure(enabled=enabled, interval_hours=interval_hours)
+        return JSONResponse(status)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@asynccontextmanager
+async def lifespan(app: Starlette):
+    init_db()
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        await scheduler_manager.start(initial_delay_seconds=5.0)
+    yield
+    await scheduler_manager.stop()
+
+
 routes = [
     Route("/api/job-alerts/preferences", endpoint=api_job_alert_preferences, methods=["GET", "PUT"]),
     Route("/api/job-alerts/preview", endpoint=api_job_alert_preview, methods=["POST"]),
@@ -1062,6 +1099,9 @@ routes = [
     Route("/api/sources/remote/import", endpoint=api_remote_feed_import, methods=["POST"]),
     Route("/api/sources/refresh", endpoint=api_refresh_sources, methods=["POST"]),
     Route("/api/sources/runs", endpoint=api_source_refresh_runs, methods=["GET"]),
+    Route("/api/scheduler/status", endpoint=api_scheduler_status, methods=["GET"]),
+    Route("/api/scheduler/run", endpoint=api_scheduler_trigger, methods=["POST"]),
+    Route("/api/scheduler/config", endpoint=api_scheduler_configure, methods=["POST"]),
     Route("/api/geography", endpoint=api_geography, methods=["GET"]),
     Route("/api/jobs/analyze", endpoint=api_job_analysis, methods=["POST"]),
     Route("/api/job-analyses", endpoint=api_job_analysis, methods=["GET", "POST"]),
@@ -1088,7 +1128,7 @@ routes = [
     Mount("/assets", app=StaticFiles(directory=str(STATIC_DIR / "assets")), name="assets"),
 ]
 
-app = Starlette(routes=routes)
+app = Starlette(routes=routes, lifespan=lifespan)
 
 
 def run_web_server(host: str = "127.0.0.1", port: int = 8000) -> None:

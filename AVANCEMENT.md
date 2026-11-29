@@ -10,7 +10,15 @@
 
 ### Complété — Milestone 3 & Nouvelles Fonctionnalités Majeures
 
-- **26 outils MCP opérationnels** enregistrés sur FastMCP et couverts par les tests.
+- **28 outils MCP opérationnels** enregistrés sur FastMCP et couverts par les tests.
+- **Moteur de Recherche & Scraping 100% Autonome (Background Scheduler)** :
+  - **Planificateur d'arrière-plan autonome** (`AutonomousScheduler`) intégré au cycle de vie du serveur web (`lifespan`), exécutant automatiquement des cycles de découverte sans aucune intervention humaine.
+  - Ingestion combinée et résiliente des portails Greenhouse, Lever ATS et Remotive Remote Feed.
+  - Détection automatique des profils candidats correspondants et envoi instantané des alertes par messagerie WhatsApp ou Telegram.
+  - Cadence configurable (`AUTO_SCRAPE_INTERVAL_HOURS=6`, `AUTO_SCRAPE_ENABLED=1`) avec suivi en temps réel du prochain cycle.
+  - Nouveaux outils FastMCP : `trigger_autonomous_discovery_cycle`, `get_autonomous_scheduler_status`.
+  - Nouvelles routes REST API : `GET /api/scheduler/status`, `POST /api/scheduler/run`, `POST /api/scheduler/config`.
+  - Bandeau interactif de monitoring et déclenchement manuel dans `JobSourcesPanel`.
 - **Connecteurs ATS & Scraping d'Offres Multi-Plateformes (Chantier Sourcing)** :
   - **Connecteur Greenhouse ATS** : aperçu et import transactionnel depuis les portails d'entreprises.
   - **Connecteur Lever ATS** : extraction des offres tech pour les entreprises africaines utilisant Lever (Wave, Paystack, Chipper Cash) via l'API publique `https://api.lever.co/v0/postings/{site}?mode=json`.

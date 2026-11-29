@@ -22,6 +22,8 @@ async def test_mcp_server_lists_all_tools():
         "import_lever_jobs",
         "import_remote_jobs",
         "refresh_configured_job_sources",
+        "trigger_autonomous_discovery_cycle",
+        "get_autonomous_scheduler_status",
         "get_job_alert_preferences",
         "update_job_alert_preferences",
         "preview_job_alerts",
@@ -71,3 +73,5 @@ def test_bearer_middleware_rejects_missing_token():
 
     asyncio.run(middleware(scope, receive, send))
     assert sent[0]["status"] == 401
+
+

@@ -15,6 +15,7 @@ from jobpilot.services.source_service import (
     import_remote_feed,
     refresh_configured_sources,
 )
+from jobpilot.services.scheduler_service import run_autonomous_cycle, scheduler_manager
 from jobpilot.services.job_alert_service import (
     find_personalized_job_alerts,
     get_job_alert_preferences,
@@ -60,6 +61,22 @@ def refresh_configured_job_sources_tool() -> dict:
     stop the remaining sources.
     """
     return refresh_configured_sources()
+
+
+@mcp.tool(name="trigger_autonomous_discovery_cycle")
+def trigger_autonomous_discovery_cycle_tool() -> dict:
+    """Run an autonomous discovery cycle immediately.
+
+    Fetches jobs across configured Greenhouse boards, Lever portals, and Remotive remote feed,
+    saves compliant African and remote roles, and evaluates personalized matches for candidate alerts.
+    """
+    return run_autonomous_cycle(trigger_type="mcp_tool")
+
+
+@mcp.tool(name="get_autonomous_scheduler_status")
+def get_autonomous_scheduler_status_tool() -> dict:
+    """Retrieve status of the autonomous background scraper and alert dispatcher."""
+    return scheduler_manager.get_status()
 
 
 @mcp.tool(name="get_job_alert_preferences")

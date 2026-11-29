@@ -191,3 +191,15 @@ CREATE TABLE IF NOT EXISTS interview_simulations (
 CREATE INDEX IF NOT EXISTS idx_interview_simulations_candidate
     ON interview_simulations(candidate_id, created_at);
 
+CREATE TABLE IF NOT EXISTS autonomous_scheduler_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    sources_checked INTEGER DEFAULT 0,
+    jobs_saved INTEGER DEFAULT 0,
+    alerts_evaluated INTEGER DEFAULT 0,
+    alerts_sent INTEGER DEFAULT 0,
+    details TEXT NOT NULL DEFAULT '{}'
+);
+
