@@ -39,8 +39,9 @@ export const JobsTab: React.FC<JobsTabProps> = ({
   const countryKey = (job: Job) => findCountry(job.country, geography.countries)?.code || `other:${job.country || ''}`;
   const counts = new Map<string, number>();
   jobs.forEach(job => counts.set(countryKey(job), (counts.get(countryKey(job)) || 0) + 1));
+  const geoLang = lang === 'fr' ? 'fr' : 'en';
   const availableCountries = geography.countries.filter(country => selectedRegion === 'all' || country.region === selectedRegion)
-    .sort((a, b) => a[lang].localeCompare(b[lang], lang));
+    .sort((a, b) => a[geoLang].localeCompare(b[geoLang], geoLang));
   const unknownCountries = [...new Set(jobs.filter(job => job.country && !findCountry(job.country, geography.countries)).map(job => job.country!))];
 
   const filteredJobs = jobs.filter((job) => {
@@ -127,13 +128,13 @@ export const JobsTab: React.FC<JobsTabProps> = ({
             className="px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
           >
             <option value="all">{t.jobs.country_all} ({jobs.length})</option>
-            {availableCountries.map(country => <option key={country.code} value={country.code}>{country[lang]} ({counts.get(country.code) || 0})</option>)}
+            {availableCountries.map(country => <option key={country.code} value={country.code}>{country[geoLang]} ({counts.get(country.code) || 0})</option>)}
             {selectedRegion === 'all' && unknownCountries.map(country => <option key={country} value={`other:${country}`}>{country} ({counts.get(`other:${country}`) || 0})</option>)}
           </select>
 
           <select aria-label={lang === 'fr' ? 'Région' : 'Region'} value={selectedRegion} onChange={event => { setSelectedRegion(event.target.value); setSelectedCountry('all'); }} className="px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-slate-200">
             <option value="all">{lang === 'fr' ? 'Toutes les régions' : 'All regions'}</option>
-            {geography.regions.map(region => <option key={region.id} value={region.id}>{region[lang]}</option>)}
+            {geography.regions.map(region => <option key={region.id} value={region.id}>{region[geoLang]}</option>)}
           </select>
           {/* Remote Toggle */}
           <label className="flex items-center space-x-2 px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-slate-300 cursor-pointer hover:border-slate-600 transition-colors">
@@ -205,7 +206,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                         </span>
                       )}
                       <span className="text-xs text-slate-400 flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-slate-500" /> {findCountry(job.country, geography.countries)?.[lang] || job.country || job.location || (lang === 'fr' ? 'Afrique' : 'Africa')}
+                        <MapPin className="w-3 h-3 text-slate-500" /> {findCountry(job.country, geography.countries)?.[geoLang] || job.country || job.location || (lang === 'fr' ? 'Afrique' : 'Africa')}
                       </span>
                     </div>
                   </div>

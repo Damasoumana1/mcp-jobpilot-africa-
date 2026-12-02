@@ -16,7 +16,7 @@ const LanguageContext = createContext<LanguageContextType>({
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLangState] = useState<Language>(() => {
     const saved = localStorage.getItem('jobpilot_lang');
-    return saved === 'en' || saved === 'fr' ? saved : 'fr';
+    return saved === 'en' || saved === 'fr' || saved === 'pt' || saved === 'ar' ? saved : 'fr';
   });
 
   const setLang = (newLang: Language) => {
@@ -28,6 +28,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
 
   return (

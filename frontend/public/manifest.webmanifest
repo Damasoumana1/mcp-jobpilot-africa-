@@ -1,0 +1,21 @@
+{
+  "name": "JobPilot Africa • Hub Carrière Tech & MCP",
+  "short_name": "JobPilot Africa",
+  "description": "Plateforme IA & MCP d'accélération de carrière tech pour les talents en Afrique.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d16",
+  "theme_color": "#10b981",
+  "lang": "fr",
+  "categories": ["business", "education", "productivity"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -54,7 +54,7 @@ export function CandidateManager({ candidates, selectedId, onSelect, onCreated }
       <label>{fr ? 'Nom complet' : 'Full name'}<input className={inputClass} name="name" required maxLength={200} /></label>
       <label>{fr ? 'Pays de résidence' : 'Country of residence'}<select className={inputClass} name="country" required defaultValue="">
         <option value="" disabled>{fr ? 'Choisir un pays' : 'Choose a country'}</option>
-        {countries.map(country => <option key={country.code} value={country.fr}>{country[lang]}</option>)}
+        {countries.map(country => <option key={country.code} value={country.fr}>{country[fr ? 'fr' : 'en']}</option>)}
       </select></label>
       <label>Email<input className={inputClass} name="email" type="email" /></label>
       <label>{fr ? 'Formation' : 'Education'}<input className={inputClass} name="education" /></label>

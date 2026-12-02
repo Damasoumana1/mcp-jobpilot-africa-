@@ -5,6 +5,7 @@ import { MatchingTab } from './components/MatchingTab';
 import { ApplicationsTab } from './components/ApplicationsTab';
 import { InterviewTab } from './components/InterviewTab';
 import { ProfileTab } from './components/ProfileTab';
+import { RecruiterTab } from './components/RecruiterTab';
 import { CoverLetterModal } from './components/CoverLetterModal';
 import { NewJobModal } from './components/NewJobModal';
 import { CopilotChat } from './components/CopilotChat';
@@ -16,7 +17,7 @@ import { AccountSettingsModal } from './components/AccountSettingsModal';
 import { LearningPlanModal } from './components/LearningPlanModal';
 import { JobAlertsModal } from './components/JobAlertsModal';
 import type { Job, Candidate, Application, ApplicationUpdate, CoverLetterResponse } from './types';
-import { CheckCircle2, AlertCircle, Bot } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Bot, WifiOff, Download } from 'lucide-react';
 import { useLanguage } from './i18n/LanguageContext';
 
 const normalizeCandidate = (data: Candidate): Candidate => ({
@@ -58,6 +59,25 @@ export const App: React.FC = () => {
   const [coverLetterData, setCoverLetterData] = useState<CoverLetterResponse | null>(null);
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [preselectedJobIdForMatching, setPreselectedJobIdForMatching] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    const handleBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> });
+    };
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+    };
+  }, []);
 
   // Toast
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -285,7 +305,7 @@ export const App: React.FC = () => {
         onLogout={handleLogout}
       />
       <AuthModal
-        lang={lang}
+        lang={lang === 'fr' ? 'fr' : 'en'}
         open={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onAuthenticated={(user) => {
@@ -295,7 +315,7 @@ export const App: React.FC = () => {
       />
       {authUser && (
         <AccountSettingsModal
-          lang={lang}
+          lang={lang === 'fr' ? 'fr' : 'en'}
           open={isAccountOpen}
           user={authUser}
           onClose={() => setIsAccountOpen(false)}
@@ -307,6 +327,46 @@ export const App: React.FC = () => {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {!isOnline && (
+          <div role="status" className="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs sm:text-sm text-amber-200">
+            <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              {lang === 'fr'
+                ? 'Mode hors-ligne actif : les offres récemment consultées restent disponibles en cache.'
+                : 'Offline mode active: cached jobs remain available for reading.'}
+            </span>
+          </div>
+        )}
+        {installPrompt && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs sm:text-sm text-emerald-200">
+            <span>
+              {lang === 'fr'
+                ? 'Installez JobPilot Africa sur votre appareil pour un accès rapide et hors-ligne.'
+                : 'Install JobPilot Africa on your device for fast, offline-ready access.'}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await installPrompt.prompt();
+                  await installPrompt.userChoice;
+                  setInstallPrompt(null);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {lang === 'fr' ? 'Installer' : 'Install'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInstallPrompt(null)}
+                className="text-xs text-slate-400 hover:text-slate-200"
+              >
+                {lang === 'fr' ? 'Plus tard' : 'Later'}
+              </button>
+            </div>
+          </div>
+        )}
         <CandidateManager candidates={candidates} selectedId={candidate?.id || ''} onSelect={selectCandidate}
           onCreated={(id) => { selectCandidate(id); fetchData(); }} />
         {loadError && <div role="alert" className="my-4 text-rose-300">{lang === 'fr' ? 'Chargement impossible : ' : 'Unable to load: '}{loadError} <button onClick={fetchData}>{lang === 'fr' ? 'Réessayer' : 'Retry'}</button></div>}
@@ -355,8 +415,16 @@ export const App: React.FC = () => {
         {activeTab === 'profile' && (
           <ProfileTab
             candidate={candidate}
+            jobs={jobs}
             onExploreJobs={() => setActiveTab('jobs')}
             onOpenResumeParser={() => setIsResumeParserOpen(true)}
+          />
+        )}
+
+        {activeTab === 'recruiter' && (
+          <RecruiterTab
+            isAuthenticated={!!authUser}
+            onJobPublished={() => void refreshJobs()}
           />
         )}
         </React.Fragment>}

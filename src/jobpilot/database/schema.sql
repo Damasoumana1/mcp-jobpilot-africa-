@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS candidates (
     availability_date TEXT,
     languages TEXT,
     education TEXT,
-    summary TEXT
+    summary TEXT,
+    open_to_recruiters BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS skills (
@@ -57,7 +58,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     compensation TEXT,
     description TEXT,
     application_url TEXT,
-    closing_date TEXT
+    closing_date TEXT,
+    owner_user_id TEXT,
+    is_expired BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS job_skills (
@@ -202,4 +205,37 @@ CREATE TABLE IF NOT EXISTS autonomous_scheduler_runs (
     alerts_sent INTEGER DEFAULT 0,
     details TEXT NOT NULL DEFAULT '{}'
 );
+
+CREATE TABLE IF NOT EXISTS candidate_resume_variants (
+    id TEXT PRIMARY KEY,
+    candidate_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    target_role TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    skills_json TEXT NOT NULL DEFAULT '[]',
+    resume_text TEXT NOT NULL DEFAULT '',
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_resume_variants_candidate
+    ON candidate_resume_variants(candidate_id);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT,
+    action TEXT NOT NULL,
+    resource_type TEXT NOT NULL,
+    resource_id TEXT,
+    ip_address TEXT,
+    status TEXT NOT NULL DEFAULT 'ok',
+    details TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created
+    ON audit_logs(created_at);
+
 

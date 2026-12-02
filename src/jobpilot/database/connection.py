@@ -28,7 +28,14 @@ def init_db() -> None:
         candidate_columns = {row[1] for row in conn.execute("PRAGMA table_info(candidates)")}
         if "owner_user_id" not in candidate_columns:
             conn.execute("ALTER TABLE candidates ADD COLUMN owner_user_id TEXT")
+        if "open_to_recruiters" not in candidate_columns:
+            conn.execute("ALTER TABLE candidates ADD COLUMN open_to_recruiters BOOLEAN NOT NULL DEFAULT FALSE")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_candidates_owner ON candidates(owner_user_id)")
+        job_columns = {row[1] for row in conn.execute("PRAGMA table_info(jobs)")}
+        if "owner_user_id" not in job_columns:
+            conn.execute("ALTER TABLE jobs ADD COLUMN owner_user_id TEXT")
+        if "is_expired" not in job_columns:
+            conn.execute("ALTER TABLE jobs ADD COLUMN is_expired BOOLEAN NOT NULL DEFAULT FALSE")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS interview_simulations (

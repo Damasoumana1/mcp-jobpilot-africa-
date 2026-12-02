@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-JobPilot Africa exposes 28 tools via the Model Context Protocol to empower AI agents and candidate workflows:
+JobPilot Africa exposes 34 tools via the Model Context Protocol to empower AI agents and candidate workflows:
 
 ---
 
@@ -19,6 +19,14 @@ JobPilot Africa exposes 28 tools via the Model Context Protocol to empower AI ag
 `trigger_autonomous_discovery_cycle` executes an immediate end-to-end autonomous cycle (scraping + matching + alert dispatching).
 
 `get_autonomous_scheduler_status` inspects background scheduler status, intervals, and last execution summary.
+
+`check_expired_jobs` detects and marks expired jobs based on closing dates or HTTP 404/410 checks.
+
+`find_duplicate_jobs` identifies potential duplicate postings across imported job sources.
+
+`list_resume_variants`, `save_resume_variant`, and `tailor_resume_for_job` manage multiple CV variants and generate job-targeted diffs without overwriting the base profile.
+
+`search_talent_pool` discovers candidates who explicitly opted in to recruiter visibility.
 
 `analyze_job_offer` compares pasted offer text against a candidate and optionally saves the report.
 

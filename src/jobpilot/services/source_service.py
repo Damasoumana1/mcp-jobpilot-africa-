@@ -599,6 +599,84 @@ def list_source_refresh_runs(limit: int = 20) -> list[dict]:
         conn.close()
 
 
+def _check_url_status(url: str) -> int:
+    """Return HTTP status code for a job posting URL without following redirects."""
+    from urllib.error import HTTPError
+    from urllib.request import Request as UrlRequest
+
+    try:
+        req = UrlRequest(url, method="HEAD")
+        with build_opener(_NoRedirect()).open(req, timeout=8) as resp:
+            return int(resp.status)
+    except HTTPError as exc:
+        return int(exc.code)
+    except OSError:
+        return 0
+
+
+def find_duplicate_jobs() -> list[dict]:
+    """Identify potential duplicate postings sharing normalized title and company."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id, title, company, country FROM jobs WHERE COALESCE(is_expired, 0) = 0"
+        ).fetchall()
+        buckets: dict[tuple[str, str], list[dict]] = {}
+        for row in rows:
+            key = (
+                " ".join((row["title"] or "").lower().split()),
+                " ".join((row["company"] or "").lower().split()),
+            )
+            buckets.setdefault(key, []).append(dict(row))
+        return [
+            {"title": items[0]["title"], "company": items[0]["company"], "job_ids": [i["id"] for i in items]}
+            for items in buckets.values()
+            if len(items) > 1
+        ]
+    finally:
+        conn.close()
+
+
+def check_expired_jobs(verify_urls: bool = False, limit: int = 50) -> dict:
+    """Mark jobs expired when closing_date has passed or (optionally) URL returns 404/410."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    bounded = max(1, min(limit, 200))
+    conn = get_connection()
+    expired_ids: list[str] = []
+    checked = 0
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, closing_date, application_url
+            FROM jobs
+            WHERE COALESCE(is_expired, 0) = 0
+            LIMIT ?
+            """,
+            (bounded,),
+        ).fetchall()
+        for row in rows:
+            checked += 1
+            reason = None
+            closing = (row["closing_date"] or "").strip()
+            if closing and len(closing) >= 10 and closing[:10] < today:
+                reason = "closing_date_passed"
+            elif verify_urls and row["application_url"] and row["application_url"].startswith("https://"):
+                status = _check_url_status(row["application_url"])
+                if status in (404, 410):
+                    reason = f"http_{status}"
+            if reason:
+                conn.execute("UPDATE jobs SET is_expired = 1 WHERE id = ?", (row["id"],))
+                expired_ids.append(row["id"])
+        conn.commit()
+        return {
+            "checked": checked,
+            "expired_count": len(expired_ids),
+            "expired_ids": expired_ids,
+        }
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
     from jobpilot.database.connection import init_db
 

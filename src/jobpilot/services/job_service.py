@@ -23,6 +23,7 @@ def search_jobs(
     remote_only: bool = False,
     min_duration_months: int | None = None,
     region: str | None = None,
+    include_expired: bool = False,
 ) -> list[dict]:
     """Search local jobs using country codes, FR/EN aliases and AU regions."""
     if region and region not in {r["id"] for r in REGIONS}:
@@ -36,6 +37,8 @@ def search_jobs(
             LEFT JOIN job_sources provenance ON provenance.job_id = j.id
             WHERE 1 = 1
         """
+        if not include_expired:
+            query += " AND COALESCE(j.is_expired, 0) = 0 "
         params: list[object] = []
 
         if country and resolve_country(country) is None:

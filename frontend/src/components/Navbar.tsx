@@ -1,5 +1,5 @@
 import React from 'react';
-import { Briefcase, Target, FileText, Mic, User, Bot, Sparkles, Bell } from 'lucide-react';
+import { Briefcase, Target, FileText, Mic, User, Bot, Sparkles, Bell, Building2 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface NavbarProps {
@@ -35,13 +35,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'applications', label: t.nav.applications, icon: FileText, badge: applicationsCount },
     { id: 'interview', label: t.nav.interview, icon: Mic },
     { id: 'profile', label: t.nav.profile, icon: User },
+    { id: 'recruiter', label: t.nav.recruiter, icon: Building2 },
   ];
 
   return (
     <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#090d16]/85 border-b border-slate-800/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
-          
+
           {/* Logo & Branding */}
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveTab('jobs')}>
             <div className="relative flex items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-tr from-emerald-500 to-cyan-500 p-0.5 shadow-lg shadow-emerald-500/20">
@@ -73,18 +74,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    isActive
-                      ? 'text-white bg-slate-800/90 shadow-sm border border-slate-700/80'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                  }`}
+                  className={`relative flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${isActive
+                    ? 'text-white bg-slate-800/90 shadow-sm border border-slate-700/80'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                    }`}
                 >
                   <Icon className={`w-4 h-4 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`} />
                   <span>{item.label}</span>
                   {item.badge !== undefined && item.badge > 0 && (
-                    <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      isActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
-                    }`}>
+                    <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${isActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
+                      }`}>
                       {item.badge}
                     </span>
                   )}
@@ -125,31 +124,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {lang === 'fr' ? 'Connexion' : 'Sign in'}
               </button>
             )}
-            
+
             {/* Language Selector */}
             <div className="flex items-center bg-slate-900 border border-slate-700/80 rounded-xl p-1 shadow-inner">
-              <button
-                onClick={() => setLang('fr')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                  lang === 'fr'
-                    ? 'bg-emerald-500 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-                title="Français"
-              >
-                FR
-              </button>
-              <button
-                onClick={() => setLang('en')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                  lang === 'en'
-                    ? 'bg-emerald-500 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-                title="English"
-              >
-                EN
-              </button>
+              {(['fr', 'en', 'pt', 'ar'] as const).map((code) => (
+                <button
+                  key={code}
+                  onClick={() => setLang(code)}
+                  className={`px-2 py-1 rounded-lg text-xs font-bold uppercase transition-all ${
+                    lang === code
+                      ? 'bg-emerald-500 text-slate-950 shadow-md'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                  title={code.toUpperCase()}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
             </div>
 
             {onOpenAlerts && (
@@ -173,7 +164,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         </div>
       </div>
-      
+
       {/* Mobile Navigation bar */}
       <div className="md:hidden flex overflow-x-auto py-2 px-4 space-x-2 border-t border-slate-800/60 bg-[#090d16]/95">
         {navItems.map((item) => {
@@ -183,9 +174,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
-                isActive ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'text-slate-400 hover:text-white'
-              }`}
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${isActive ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'text-slate-400 hover:text-white'
+                }`}
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{item.label}</span>

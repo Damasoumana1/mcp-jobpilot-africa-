@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
@@ -56,6 +57,26 @@ from jobpilot.services.source_service import (
     import_remote_feed,
     list_source_refresh_runs,
     refresh_configured_sources,
+    check_expired_jobs,
+    find_duplicate_jobs,
+)
+from jobpilot.services.resume_variant_service import (
+    delete_resume_variant,
+    list_resume_variants,
+    save_resume_variant,
+    tailor_resume_for_job,
+)
+from jobpilot.services.security_service import (
+    SecurityMiddleware,
+    list_audit_logs,
+    record_audit_log,
+)
+from jobpilot.services.recruiter_service import (
+    create_recruiter_job,
+    export_job_applicants_ats,
+    list_recruiter_jobs,
+    search_discoverable_candidates,
+    set_candidate_recruiter_visibility,
 )
 from jobpilot.services.pdf_service import MAX_PDF_BYTES, PdfExtractionError, extract_pdf_isolated
 from jobpilot.services.application_pack_service import PackRequest, PackDownload, prepare_application_pack, build_pack_zip
@@ -147,6 +168,13 @@ async def api_auth_login(request: Request) -> JSONResponse:
         return JSONResponse({"error": "Invalid login data"}, status_code=400)
     try:
         user, token, expires = create_session(payload.email, payload.password)
+        record_audit_log(
+            action="auth.login",
+            resource_type="user",
+            resource_id=user["id"],
+            user_id=user["id"],
+            ip_address=request.client.host if request.client else None,
+        )
         response = JSONResponse(user)
         response.set_cookie(
             SESSION_COOKIE,
@@ -249,6 +277,37 @@ async def index(request: Request) -> Response:
     """Serve the single page application HTML."""
     html_file = STATIC_DIR / "index.html"
     return HTMLResponse(html_file.read_text(encoding="utf-8"))
+
+
+async def pwa_manifest(request: Request) -> Response:
+    """Serve the Web App Manifest from root scope."""
+    manifest_file = STATIC_DIR / "manifest.webmanifest"
+    if not manifest_file.exists():
+        return JSONResponse({"error": "Manifest not found"}, status_code=404)
+    return Response(
+        manifest_file.read_text(encoding="utf-8"),
+        media_type="application/manifest+json",
+    )
+
+
+async def pwa_service_worker(request: Request) -> Response:
+    """Serve the PWA Service Worker script from root scope."""
+    sw_file = STATIC_DIR / "sw.js"
+    if not sw_file.exists():
+        return Response("// Service worker not built", media_type="application/javascript", status_code=404)
+    return Response(
+        sw_file.read_text(encoding="utf-8"),
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"},
+    )
+
+
+async def pwa_icon(request: Request) -> Response:
+    """Serve the PWA SVG icon from root scope."""
+    icon_file = STATIC_DIR / "icon.svg"
+    if not icon_file.exists():
+        return Response("Not found", status_code=404)
+    return Response(icon_file.read_text(encoding="utf-8"), media_type="image/svg+xml")
 
 
 async def api_jobs(request: Request) -> JSONResponse:
@@ -642,6 +701,13 @@ async def api_applications_export(request: Request) -> Response:
         return JSONResponse({"error": "Candidate not found"}, status_code=404)
     owner_user_id = user["id"] if user else None
     csv_content = export_applications_csv(candidate_id=candidate_id, owner_user_id=owner_user_id)
+    record_audit_log(
+        action="applications.export_csv",
+        resource_type="candidate",
+        resource_id=candidate_id,
+        user_id=owner_user_id,
+        ip_address=request.client.host if request.client else None,
+    )
     return Response(
         content=csv_content,
         media_type="text/csv",
@@ -1046,6 +1112,13 @@ async def api_scheduler_trigger(request: Request) -> JSONResponse:
     if not user:
         return JSONResponse({"error": "Authentication required"}, status_code=401)
     summary = await scheduler_manager.trigger_now()
+    record_audit_log(
+        action="scheduler.manual_run",
+        resource_type="scheduler",
+        user_id=user["id"],
+        ip_address=request.client.host if request.client else None,
+        details={"jobs_saved": summary.get("jobs_saved", 0)},
+    )
     return JSONResponse(summary)
 
 
@@ -1061,6 +1134,189 @@ async def api_scheduler_configure(request: Request) -> JSONResponse:
         return JSONResponse(status)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_resume_variants(request: Request) -> JSONResponse:
+    user = current_user(request)
+    candidate_id = request.path_params["candidate_id"]
+    if not can_access_candidate(user, candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    if request.method == "GET":
+        return JSONResponse(list_resume_variants(candidate_id))
+    try:
+        body = await request.json()
+        variant = save_resume_variant(
+            candidate_id=candidate_id,
+            label=str(body.get("label") or ""),
+            target_role=str(body.get("target_role") or ""),
+            summary=str(body.get("summary") or ""),
+            skills=body.get("skills") if isinstance(body.get("skills"), list) else [],
+            resume_text=str(body.get("resume_text") or ""),
+            is_default=bool(body.get("is_default", False)),
+            variant_id=body.get("id"),
+        )
+        return JSONResponse(variant, status_code=201)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_resume_variant_detail(request: Request) -> JSONResponse:
+    user = current_user(request)
+    candidate_id = request.path_params["candidate_id"]
+    variant_id = request.path_params["variant_id"]
+    if not can_access_candidate(user, candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    deleted = delete_resume_variant(candidate_id, variant_id)
+    if not deleted:
+        return JSONResponse({"error": "Resume variant not found"}, status_code=404)
+    return JSONResponse({"deleted": True, "id": variant_id})
+
+
+async def api_tailor_resume(request: Request) -> JSONResponse:
+    user = current_user(request)
+    candidate_id = request.path_params["candidate_id"]
+    if not can_access_candidate(user, candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    try:
+        body = await request.json()
+        job_id = str(body.get("job_id") or "").strip()
+        if not job_id:
+            return JSONResponse({"error": "job_id is required"}, status_code=400)
+        result = tailor_resume_for_job(
+            candidate_id=candidate_id,
+            job_id=job_id,
+            variant_id=body.get("variant_id"),
+            language=str(body.get("language") or "fr"),
+        )
+        return JSONResponse(result)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+
+
+async def api_candidate_recruiter_visibility(request: Request) -> JSONResponse:
+    user = current_user(request)
+    candidate_id = request.path_params["candidate_id"]
+    if not can_access_candidate(user, candidate_id):
+        return JSONResponse({"error": "Candidate not found"}, status_code=404)
+    try:
+        body = await request.json()
+        open_to_recruiters = bool(body.get("open_to_recruiters", False))
+        result = set_candidate_recruiter_visibility(
+            candidate_id=candidate_id,
+            open_to_recruiters=open_to_recruiters,
+            owner_user_id=user["id"] if user else None,
+        )
+        record_audit_log(
+            action="candidate.visibility_updated",
+            resource_type="candidate",
+            resource_id=candidate_id,
+            user_id=user["id"] if user else None,
+            ip_address=request.client.host if request.client else None,
+            details={"open_to_recruiters": open_to_recruiters},
+        )
+        return JSONResponse(result)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_recruiter_candidates(request: Request) -> JSONResponse:
+    keywords = request.query_params.get("keywords")
+    country = request.query_params.get("country")
+    skill = request.query_params.get("skill")
+    return JSONResponse(
+        search_discoverable_candidates(keywords=keywords, country=country, skill=skill)
+    )
+
+
+async def api_recruiter_jobs(request: Request) -> JSONResponse:
+    user = current_user(request)
+    if request.method == "GET":
+        return JSONResponse(list_recruiter_jobs(owner_user_id=user["id"] if user else None))
+    if not user:
+        return JSONResponse({"error": "Authentication required"}, status_code=401)
+    try:
+        body = await request.json()
+        job_id = str(body.get("id") or "").strip()
+        title = str(body.get("title") or "").strip()
+        company = str(body.get("company") or "").strip()
+        if not job_id or not title or not company:
+            return JSONResponse({"error": "id, title, and company are required"}, status_code=400)
+        created = create_recruiter_job(
+            job_id=job_id,
+            title=title,
+            company=company,
+            owner_user_id=user["id"],
+            country=body.get("country"),
+            remote_allowed=bool(body.get("remote_allowed", False)),
+            employment_type=body.get("employment_type") or "full-time",
+            description=body.get("description"),
+            application_url=body.get("application_url"),
+            skills=body.get("skills") if isinstance(body.get("skills"), list) else None,
+        )
+        record_audit_log(
+            action="recruiter.job_saved",
+            resource_type="job",
+            resource_id=job_id,
+            user_id=user["id"],
+            ip_address=request.client.host if request.client else None,
+        )
+        return JSONResponse(created, status_code=201)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=403)
+
+
+async def api_recruiter_export(request: Request) -> Response:
+    user = current_user(request)
+    if not user:
+        return JSONResponse({"error": "Authentication required"}, status_code=401)
+    job_id = request.path_params["job_id"]
+    try:
+        csv_data = export_job_applicants_ats(job_id=job_id, owner_user_id=user["id"])
+        record_audit_log(
+            action="recruiter.export_ats",
+            resource_type="job",
+            resource_id=job_id,
+            user_id=user["id"],
+            ip_address=request.client.host if request.client else None,
+        )
+        return Response(
+            content=csv_data,
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="ats_{job_id}.csv"'},
+        )
+    except ValueError as exc:
+        status = 403 if "Forbidden" in str(exc) else 404
+        return JSONResponse({"error": str(exc)}, status_code=status)
+
+
+async def api_audit_logs(request: Request) -> JSONResponse:
+    user = current_user(request)
+    if not user:
+        return JSONResponse({"error": "Authentication required"}, status_code=401)
+    try:
+        limit = int(request.query_params.get("limit", "50"))
+    except ValueError:
+        limit = 50
+    return JSONResponse(list_audit_logs(user_id=user["id"], limit=limit))
+
+
+async def api_check_expired_jobs(request: Request) -> JSONResponse:
+    user = current_user(request)
+    if not user:
+        return JSONResponse({"error": "Authentication required"}, status_code=401)
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    verify_urls = bool(body.get("verify_urls", False))
+    limit = int(body.get("limit", 50)) if isinstance(body.get("limit"), int) else 50
+    result = await run_in_threadpool(check_expired_jobs, verify_urls, limit)
+    return JSONResponse(result)
+
+
+async def api_duplicate_jobs(request: Request) -> JSONResponse:
+    return JSONResponse(find_duplicate_jobs())
 
 
 @asynccontextmanager
@@ -1099,6 +1355,12 @@ routes = [
     Route("/api/sources/remote/import", endpoint=api_remote_feed_import, methods=["POST"]),
     Route("/api/sources/refresh", endpoint=api_refresh_sources, methods=["POST"]),
     Route("/api/sources/runs", endpoint=api_source_refresh_runs, methods=["GET"]),
+    Route("/api/sources/check-expired", endpoint=api_check_expired_jobs, methods=["POST"]),
+    Route("/api/sources/duplicates", endpoint=api_duplicate_jobs, methods=["GET"]),
+    Route("/api/audit-logs", endpoint=api_audit_logs, methods=["GET"]),
+    Route("/api/recruiter/candidates", endpoint=api_recruiter_candidates, methods=["GET"]),
+    Route("/api/recruiter/jobs", endpoint=api_recruiter_jobs, methods=["GET", "POST"]),
+    Route("/api/recruiter/jobs/{job_id}/export", endpoint=api_recruiter_export, methods=["GET"]),
     Route("/api/scheduler/status", endpoint=api_scheduler_status, methods=["GET"]),
     Route("/api/scheduler/run", endpoint=api_scheduler_trigger, methods=["POST"]),
     Route("/api/scheduler/config", endpoint=api_scheduler_configure, methods=["POST"]),
@@ -1106,12 +1368,19 @@ routes = [
     Route("/api/jobs/analyze", endpoint=api_job_analysis, methods=["POST"]),
     Route("/api/job-analyses", endpoint=api_job_analysis, methods=["GET", "POST"]),
     Route("/", endpoint=index, methods=["GET"]),
+    Route("/manifest.webmanifest", endpoint=pwa_manifest, methods=["GET"]),
+    Route("/sw.js", endpoint=pwa_service_worker, methods=["GET"]),
+    Route("/icon.svg", endpoint=pwa_icon, methods=["GET"]),
     Route("/api/jobs", endpoint=api_jobs, methods=["GET", "POST"]),
     Route("/api/jobs/{job_id}", endpoint=api_job_detail, methods=["GET"]),
     Route("/api/candidates", endpoint=api_candidates, methods=["GET", "POST"]),
     Route("/api/candidates/parse-resume", endpoint=api_parse_resume, methods=["POST"]),
     Route("/api/candidates/extract-resume-pdf", endpoint=api_extract_resume_pdf, methods=["POST"]),
     Route("/api/candidates/{candidate_id}", endpoint=api_candidate_detail, methods=["GET"]),
+    Route("/api/candidates/{candidate_id}/variants", endpoint=api_resume_variants, methods=["GET", "POST"]),
+    Route("/api/candidates/{candidate_id}/variants/{variant_id}", endpoint=api_resume_variant_detail, methods=["DELETE"]),
+    Route("/api/candidates/{candidate_id}/tailor", endpoint=api_tailor_resume, methods=["POST"]),
+    Route("/api/candidates/{candidate_id}/visibility", endpoint=api_candidate_recruiter_visibility, methods=["POST"]),
     Route("/api/match", endpoint=api_match, methods=["POST"]),
     Route("/api/applications", endpoint=api_applications, methods=["GET", "POST"]),
     Route("/api/applications/export", endpoint=api_applications_export, methods=["GET"]),
@@ -1128,7 +1397,11 @@ routes = [
     Mount("/assets", app=StaticFiles(directory=str(STATIC_DIR / "assets")), name="assets"),
 ]
 
-app = Starlette(routes=routes, lifespan=lifespan)
+app = Starlette(
+    routes=routes,
+    lifespan=lifespan,
+    middleware=[Middleware(SecurityMiddleware)],
+)
 
 
 def run_web_server(host: str = "127.0.0.1", port: int = 8000) -> None:

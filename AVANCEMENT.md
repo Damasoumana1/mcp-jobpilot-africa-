@@ -1,16 +1,32 @@
 # 📊 Rapport d'Avancement Global • JobPilot Africa
-**Date de mise à jour** : 28 Novembre 2026
+**Date de mise à jour** : 2 Décembre 2026
 **Auteur & Maintainer** : Soumana Dama ([@Damasoumana1](https://github.com/Damasoumana1))  
 **Dépôt GitHub** : [github.com/Damasoumana1/mcp-jobpilot-africa-](https://github.com/Damasoumana1/mcp-jobpilot-africa-)  
 **Licence** : Open Source MIT  
 
 ---
 
-## État actuel — 28 novembre 2026
+## État actuel — 2 décembre 2026
 
-### Complété — Milestone 3 & Nouvelles Fonctionnalités Majeures
+### Complété — Roadmap Production & Expansion Continentale
 
-- **28 outils MCP opérationnels** enregistrés sur FastMCP et couverts par les tests.
+- **34 outils MCP opérationnels** enregistrés sur FastMCP et couverts par les tests.
+- **PWA Installable & Mode Hors-Ligne (Chantier 13)** :
+  - Manifeste PWA (`manifest.webmanifest`), icône vectorielle (`icon.svg`) et Service Worker (`sw.js`) servis à la racine de Starlette.
+  - Mise en cache offline sécurisée du shell applicatif et des catalogues publics (`/api/jobs`, `/api/geography`) + bannière hors-ligne et bouton d'installation PWA.
+- **CV Multiples & Adaptation Ciblée (Chantier 7)** :
+  - Gestion de variantes de CV (`candidate_resume_variants`) sans écrasement du profil de base.
+  - Adaptation ciblée à une offre (`tailor_resume_for_job`) avec tri des compétences, mots-clés ATS manquants et diff Avant/Après.
+  - Nouveaux outils MCP : `list_resume_variants`, `save_resume_variant`, `tailor_resume_for_job`.
+- **Sécurité Production : Rate Limiting, Audit & En-têtes HTTP (Chantier 3)** :
+  - `SecurityMiddleware` appliquant les en-têtes `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` et un limiteur de débit par fenêtre glissante (`429`).
+  - Journal d'audit SQLite (`audit_logs`) et endpoint `GET /api/audit-logs`.
+- **Espace Recruteur & Gestion des Talents Opt-in (Chantier 11)** :
+  - Recherche de talents strictement limitée aux candidats ayant activé `open_to_recruiters = 1` (`search_talent_pool` / `RecruiterTab.tsx`).
+  - Publication d'offres entreprise et export CSV ATS (`GET /api/recruiter/jobs/{id}/export`).
+- **Multilingue Continental & Qualité Catalogue (Chantiers 14 & 4)** :
+  - Support de 4 langues dans l'interface : **Français (FR)**, **Anglais (EN)**, **Portugais (PT)** et **Arabe (AR)** avec mode RTL automatique.
+  - Détection des offres expirées (`check_expired_jobs`) et déduplication multi-sources (`find_duplicate_jobs`).
 - **Moteur de Recherche & Scraping 100% Autonome (Background Scheduler)** :
   - **Planificateur d'arrière-plan autonome** (`AutonomousScheduler`) intégré au cycle de vie du serveur web (`lifespan`), exécutant automatiquement des cycles de découverte sans aucune intervention humaine.
   - Ingestion combinée et résiliente des portails Greenhouse, Lever ATS et Remotive Remote Feed.

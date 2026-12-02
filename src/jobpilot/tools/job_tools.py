@@ -10,6 +10,8 @@ from jobpilot.services.source_service import (
     GreenhouseRequest,
     LeverRequest,
     RemoteFeedRequest,
+    check_expired_jobs,
+    find_duplicate_jobs,
     import_greenhouse,
     import_lever,
     import_remote_feed,
@@ -77,6 +79,18 @@ def trigger_autonomous_discovery_cycle_tool() -> dict:
 def get_autonomous_scheduler_status_tool() -> dict:
     """Retrieve status of the autonomous background scraper and alert dispatcher."""
     return scheduler_manager.get_status()
+
+
+@mcp.tool(name="check_expired_jobs")
+def check_expired_jobs_tool(verify_urls: bool = False, limit: int = 50) -> dict:
+    """Detect and mark expired jobs based on closing dates or HTTP 404/410 responses."""
+    return check_expired_jobs(verify_urls=verify_urls, limit=limit)
+
+
+@mcp.tool(name="find_duplicate_jobs")
+def find_duplicate_jobs_tool() -> list[dict]:
+    """Find potential duplicate active postings across imported job sources."""
+    return find_duplicate_jobs()
 
 
 @mcp.tool(name="get_job_alert_preferences")

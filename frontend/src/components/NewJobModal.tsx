@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { X, Plus } from 'lucide-react';
 import type { Job } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -49,7 +49,7 @@ export const NewJobModal: React.FC<NewJobModalProps> = ({ isOpen, onClose, onJob
         <label className="block">{text('Pays du poste *', 'Job country *')}
           <select required disabled={geography.loading || geography.error} value={form.country} onChange={e => setForm({ ...form, country: e.target.value })} className={fieldStyle}>
             <option value="">{text('Choisir un pays', 'Choose a country')}</option>
-            {[...geography.countries].sort((a, b) => a[lang].localeCompare(b[lang], lang)).map(country => <option key={country.code} value={country.code}>{country[lang]}</option>)}
+            {[...geography.countries].sort((a, b) => a[lang === 'fr' ? 'fr' : 'en'].localeCompare(b[lang === 'fr' ? 'fr' : 'en'], lang === 'fr' ? 'fr' : 'en')).map(country => <option key={country.code} value={country.code}>{country[lang === 'fr' ? 'fr' : 'en']}</option>)}
           </select>
         </label>
         {geography.loading && <p role="status">{text('Chargement des pays…', 'Loading countries…')}</p>}

@@ -70,3 +70,62 @@ def parse_resume_tool(
         auto_save=auto_save,
     )
 
+
+@mcp.tool(name="list_resume_variants")
+def list_resume_variants_tool(candidate_id: str) -> list[dict]:
+    """List saved resume variants for a candidate profile."""
+    from jobpilot.services.resume_variant_service import list_resume_variants
+    return list_resume_variants(candidate_id)
+
+
+@mcp.tool(name="save_resume_variant")
+def save_resume_variant_tool(
+    candidate_id: str,
+    label: str,
+    target_role: str = "",
+    summary: str = "",
+    skills: list[str] | str | None = None,
+    resume_text: str = "",
+    is_default: bool = False,
+) -> dict:
+    """Create or update a named resume variant without overwriting the base profile."""
+    from jobpilot.services.resume_variant_service import save_resume_variant
+    parsed_skills = [s.strip() for s in skills.split(",") if s.strip()] if isinstance(skills, str) else skills
+    return save_resume_variant(
+        candidate_id=candidate_id,
+        label=label,
+        target_role=target_role,
+        summary=summary,
+        skills=parsed_skills,
+        resume_text=resume_text,
+        is_default=is_default,
+    )
+
+
+@mcp.tool(name="tailor_resume_for_job")
+def tailor_resume_for_job_tool(
+    candidate_id: str,
+    job_id: str,
+    variant_id: str | None = None,
+    language: str = "fr",
+) -> dict:
+    """Adapt a candidate profile or resume variant for a specific job and return a diff."""
+    from jobpilot.services.resume_variant_service import tailor_resume_for_job
+    return tailor_resume_for_job(
+        candidate_id=candidate_id,
+        job_id=job_id,
+        variant_id=variant_id,
+        language=language,
+    )
+
+
+@mcp.tool(name="search_talent_pool")
+def search_talent_pool_tool(
+    keywords: str | None = None,
+    country: str | None = None,
+    skill: str | None = None,
+) -> list[dict]:
+    """Search candidates who explicitly opted in to recruiter discovery."""
+    from jobpilot.services.recruiter_service import search_discoverable_candidates
+    return search_discoverable_candidates(keywords=keywords, country=country, skill=skill)
+

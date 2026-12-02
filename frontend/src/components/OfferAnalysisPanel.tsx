@@ -55,7 +55,7 @@ const copy = {
 
 export function OfferAnalysisPanel({ candidateId }: { candidateId: string }) {
   const { lang } = useLanguage();
-  const t = copy[lang];
+  const t = copy[lang === 'fr' ? 'fr' : 'en'];
   const [expanded, setExpanded] = useState(false);
   const [title, setTitle] = useState('');
   const [company, setCompany] = useState('');
