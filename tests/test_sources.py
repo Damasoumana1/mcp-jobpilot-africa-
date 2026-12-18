@@ -54,6 +54,39 @@ def test_board_validation(board):
         GreenhouseRequest(board=board, company="Test")
 
 
+def test_fetch_board_uses_bounded_non_redirecting_http(monkeypatch):
+    captured = {}
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield b'{"jobs":[]}'
+
+    class Stream:
+        def __enter__(self):
+            return Response()
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+    def stream(method, url, **kwargs):
+        captured.update(method=method, url=url, **kwargs)
+        return Stream()
+
+    monkeypatch.setattr(source_service.httpx2, "stream", stream)
+
+    assert source_service._fetch_board("test") == {"jobs": []}
+    assert captured == {
+        "method": "GET",
+        "url": "https://boards-api.greenhouse.io/v1/boards/test/jobs?content=true",
+        "timeout": 15,
+        "follow_redirects": False,
+    }
+
+
 def test_invalid_source_does_not_partially_import(monkeypatch):
     monkeypatch.setattr(source_service, "_fetch_board", lambda _: {"jobs": [posting(), posting(124, title=None)]})
     with pytest.raises(ValueError):

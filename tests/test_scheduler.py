@@ -20,6 +20,7 @@ def setup_clean_db():
 
 
 def test_autonomous_cycle_success(monkeypatch):
+    greenhouse_boards = []
     gh_mock = {
         "jobs": [
             {
@@ -53,7 +54,11 @@ def test_autonomous_cycle_success(monkeypatch):
         ]
     }
 
-    monkeypatch.setattr(source_service, "_fetch_board", lambda _: gh_mock)
+    monkeypatch.setattr(
+        source_service,
+        "_fetch_board",
+        lambda board: greenhouse_boards.append(board) or gh_mock,
+    )
     monkeypatch.setattr(source_service, "_fetch_lever", lambda _: lev_mock)
     monkeypatch.setattr(source_service, "_fetch_remotive", lambda cat, lim: rem_mock)
 
@@ -64,6 +69,7 @@ def test_autonomous_cycle_success(monkeypatch):
     assert summary["sources_checked"] >= 3
     assert summary["jobs_saved"] >= 3
     assert summary["errors"] == []
+    assert "moniepoint" in greenhouse_boards
 
     # Check persistence in autonomous_scheduler_runs
     conn = get_connection()
