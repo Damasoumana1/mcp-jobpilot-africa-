@@ -30,6 +30,7 @@ logger = logging.getLogger("jobpilot.scheduler")
 # Out-of-the-box defaults so scraping works immediately without manual env vars
 DEFAULT_GREENHOUSE_SOURCES = [
     {"board": "canonical", "company": "Canonical"},
+    {"board": "moniepoint", "company": "Moniepoint"},
 ]
 DEFAULT_LEVER_SOURCES = [
     {"site": "wave", "company": "Wave Mobile Money"},
