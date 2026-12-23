@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.request import HTTPRedirectHandler, build_opener
 
+import httpx2
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from jobpilot.database.connection import get_connection
@@ -61,12 +62,23 @@ def _plain_text(value: str) -> str:
 def _fetch_board(board: str) -> dict:
     url = f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
     try:
-        with build_opener(_NoRedirect()).open(url, timeout=15) as response:
-            raw = response.read(5_000_001)
-        if len(raw) > 5_000_000:
-            raise ValueError("Source response exceeds 5 MB")
+        chunks = []
+        size = 0
+        with httpx2.stream(
+            "GET",
+            url,
+            timeout=15,
+            follow_redirects=False,
+        ) as response:
+            response.raise_for_status()
+            for chunk in response.iter_bytes(chunk_size=64 * 1024):
+                size += len(chunk)
+                if size > 5_000_000:
+                    raise ValueError("Source response exceeds 5 MB")
+                chunks.append(chunk)
+        raw = b"".join(chunks)
         return json.loads(raw)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (httpx2.HTTPError, json.JSONDecodeError) as exc:
         raise ValueError("Unable to read Greenhouse board; no local data changed") from exc
 
 
